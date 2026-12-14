@@ -13,6 +13,7 @@ export const PAGES = [
   'anmeldung',
   'impressum',
   'datenschutz',
+  'stellen',
 ] as const;
 export type PageId = (typeof PAGES)[number];
 
@@ -30,6 +31,7 @@ const SLUGS: Record<PageId, Record<Locale, string>> = {
   anmeldung: { de: 'anmeldung', en: 'register' },
   impressum: { de: 'impressum', en: 'imprint' },
   datenschutz: { de: 'datenschutz', en: 'privacy' },
+  stellen: { de: 'stellen', en: 'jobs' },
 };
 
 /** Reihenfolge in Header und Footer. `home` ist das Logo, nicht ein Menuepunkt. */

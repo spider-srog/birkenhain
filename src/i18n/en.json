@@ -19,7 +19,8 @@
     "menuClose": "Close menu",
     "impressum": "Imprint",
     "datenschutz": "Privacy",
-    "cta": "Register interest"
+    "cta": "Register interest",
+    "stellen": "Jobs"
   },
   "common": {
     "skipLink": "Skip to content",
@@ -473,7 +474,8 @@
     "ownerCity": "6340 Baar",
     "ownerSite": "realnorth.ch",
     "place": "Rudolfstetten-Friedlisberg, Aargau",
-    "note": "Visualisations and figures are non-binding and based on the guiding project of 13 August 2025."
+    "note": "Visualisations and figures are non-binding and based on the guiding project of 13 August 2025.",
+    "linkJobs": "Jobs"
   },
   "impressum": {
     "metaTitle": "Imprint — Im Birkenhain",
@@ -531,5 +533,33 @@
     "label": "Preview",
     "body": "This site is not released yet. Text, figures and images are provisional.",
     "noForm": "The registration form is inactive in this preview."
+  },
+  "stellen": {
+    "metaTitle": "Jobs — Im Birkenhain",
+    "metaDescription": "Real North AG is looking for a head site manager and a junior site manager, both full-time, for the construction of Im Birkenhain.",
+    "kicker": "Developer · Real North AG",
+    "title": "Jobs",
+    "lead": "Construction starts in summer 2027. We are looking for two site managers, both full-time. Start date by agreement, applications to hr@realnorth.ch.",
+    "languageNote": "Both positions require fluent German. The German version of this page is binding.",
+    "factsLabel": "Key facts",
+    "pensum": "Workload",
+    "pensumValue": "{pensum} %, permanent",
+    "arbeitsort": "Workplace",
+    "arbeitsortValue": "Site in Rudolfstetten-Friedlisberg, office in Baar",
+    "baustart": "Construction start",
+    "baustartValue": "Summer 2027, about two years",
+    "unterstellt": "Reports to",
+    "antritt": "Start date",
+    "antrittValue": "by agreement",
+    "aufgaben": "Your tasks",
+    "profil": "Your profile",
+    "angebot": "What we offer",
+    "bewerbung": "Application",
+    "apply": "Send application",
+    "mail": "hr@realnorth.ch",
+    "mailSubject": "Application {titel}",
+    "toJob": "View position",
+    "imageCredit": "Visualisation Real North AG · not binding",
+    "address": "Real North AG · Unternehmer-Park 3 · 6340 Baar · +41 41 552 53 63"
   }
 }

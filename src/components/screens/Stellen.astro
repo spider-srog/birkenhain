@@ -1,0 +1,303 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Hero from '../Hero.astro';
+import Picture from '../Picture.astro';
+import type { Locale } from '../../i18n/routes';
+import { pick, useTranslations } from '../../i18n/ui';
+import { projekt } from '../../lib/projekt';
+
+/**
+ * Offene Stellen der Bauherrschaft. Eine Seite für alle Stellen, jede mit
+ * eigenem Anker (#chefbauleitung, #junior-bauleitung), damit LinkedIn und
+ * realnorth.ch direkt auf eine Stelle zeigen können.
+ *
+ * Projektzahlen stehen nicht im Text: {wohnungen} und {baubereiche} kommen
+ * aus projekt.json, wie überall sonst.
+ */
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+const zahlen: Record<string, number> = {
+  wohnungen: projekt.wohnungen,
+  baubereiche: projekt.baubereiche,
+};
+const fill = (text: string) =>
+  text.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in zahlen ? String(zahlen[name]) : match,
+  );
+
+const stellen = (await getCollection('stellen')).sort((a, b) => a.data.order - b.data.order);
+
+const mail = t('stellen.mail');
+const mailto = (titel: string) =>
+  `mailto:${mail}?subject=${encodeURIComponent(t('stellen.mailSubject', { titel }))}`;
+---
+
+<BaseLayout
+  page="stellen"
+  locale={locale}
+  title={t('stellen.metaTitle')}
+  description={t('stellen.metaDescription')}
+>
+  <Hero kicker={t('stellen.kicker')} title={t('stellen.title')} lead={t('stellen.lead')} />
+
+  <nav class="jobs__index container" aria-label={t('stellen.title')}>
+    <ul class="jobs__list">
+      {
+        stellen.map((stelle) => (
+          <li class="jobs__item">
+            <a class="jobs__link" href={`#${stelle.id}`}>
+              <span class="jobs__name">
+                {pick(stelle.data.titel, locale)} {stelle.data.pensum}&nbsp;%
+              </span>
+              <span class="jobs__go">{t('stellen.toJob')}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    {t('stellen.languageNote') !== '' && <p class="jobs__note">{t('stellen.languageNote')}</p>}
+  </nav>
+
+  {
+    stellen.map((stelle, index) => {
+      const titel = pick(stelle.data.titel, locale);
+      const facts = [
+        {
+          label: t('stellen.pensum'),
+          value: t('stellen.pensumValue', { pensum: stelle.data.pensum }),
+        },
+        { label: t('stellen.arbeitsort'), value: t('stellen.arbeitsortValue') },
+        { label: t('stellen.baustart'), value: t('stellen.baustartValue') },
+        { label: t('stellen.unterstellt'), value: pick(stelle.data.unterstellt, locale) },
+        { label: t('stellen.antritt'), value: t('stellen.antrittValue') },
+        { label: t('stellen.bewerbung'), value: mail },
+      ];
+      const blocks = [
+        { heading: t('stellen.aufgaben'), items: stelle.data.aufgaben },
+        { heading: t('stellen.profil'), items: stelle.data.profil },
+        { heading: t('stellen.angebot'), items: stelle.data.angebot },
+      ];
+
+      return (
+        <article
+          id={stelle.id}
+          class:list={['job section', index % 2 === 1 && 'section--alt']}
+          aria-labelledby={`${stelle.id}-titel`}
+        >
+          <div class="container">
+            <header class="job__head">
+              <p class="kicker">{t('footer.place')}</p>
+              <h2 id={`${stelle.id}-titel`} class="job__title">
+                {titel} {stelle.data.pensum}&nbsp;%
+              </h2>
+              <p class="lead job__lead">{fill(pick(stelle.data.lead, locale))}</p>
+            </header>
+
+            <div class="job__media">
+              <Picture
+                src={stelle.data.bild}
+                alt={pick(stelle.data.bildAlt, locale)}
+                ratio="16 / 9"
+                sizes="(min-width: 90rem) 82.5rem, 100vw"
+              />
+              <p class="job__credit">{t('stellen.imageCredit')}</p>
+            </div>
+
+            <dl class="rows job__facts" aria-label={t('stellen.factsLabel')}>
+              {facts.map((fact) => (
+                <div class="row">
+                  <dt class="row__label">{fact.label}</dt>
+                  <dd class="row__value">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {blocks.map((block) => (
+              <section class="job__block">
+                <h3 class="job__blockhead">{block.heading}</h3>
+                <ul class="job__items">
+                  {block.items.map((item) => (
+                    <li class="job__itemrow">{fill(pick(item, locale))}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+
+            <section class="job__apply">
+              <h3 class="job__blockhead">{t('stellen.bewerbung')}</h3>
+              <div class="job__applybody">
+                <p>{fill(pick(stelle.data.bewerbung, locale))}</p>
+                <a class="btn btn--primary" href={mailto(`${titel} ${stelle.data.pensum} %`)}>
+                  {t('stellen.apply')}
+                </a>
+                <p class="job__address">{t('stellen.address')}</p>
+              </div>
+            </section>
+          </div>
+        </article>
+      );
+    })
+  }
+</BaseLayout>
+
+<style>
+  .jobs__index {
+    padding-bottom: var(--space-section);
+  }
+
+  .jobs__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: var(--hairline);
+  }
+
+  .jobs__item {
+    border-top: var(--hairline);
+  }
+
+  .jobs__link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-s);
+    padding-block: var(--space-m);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .jobs__name {
+    font-size: var(--fs-h3);
+    font-weight: var(--fw-regular);
+  }
+
+  .jobs__go {
+    font-size: var(--fs-small);
+    color: var(--c-accent);
+    border-bottom: var(--border-width) solid currentColor;
+  }
+
+  .jobs__link:hover .jobs__go {
+    color: var(--c-accent-hover);
+  }
+
+  .jobs__note {
+    margin: var(--space-m) 0 0;
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
+  }
+
+  .job {
+    scroll-margin-top: var(--header-h, 4.5rem);
+  }
+
+  .job__head {
+    max-width: var(--container-text);
+    margin-bottom: var(--space-l);
+  }
+
+  .job__title {
+    margin: 0 0 var(--space-m);
+  }
+
+  .job__lead {
+    margin: 0;
+  }
+
+  .job__media {
+    margin-bottom: var(--space-l);
+  }
+
+  .job__credit {
+    margin: var(--space-2xs) 0 0;
+    font-size: var(--fs-caption);
+    color: var(--c-text-subtle);
+  }
+
+  .job__facts {
+    margin: 0 0 var(--space-l);
+  }
+
+  .job__facts .row__value {
+    white-space: normal;
+    text-align: right;
+  }
+
+  .job__block,
+  .job__apply {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) 2fr;
+    gap: var(--grid-gap);
+    padding-bottom: var(--space-l);
+  }
+
+  /* Die Bewerbung hat keine Liste, die ihre Linie mitbringt. */
+  .job__apply {
+    padding-top: var(--space-l);
+    border-top: var(--hairline);
+  }
+
+  .job__blockhead {
+    margin: 0;
+    font-size: var(--fs-h3);
+    font-weight: var(--fw-regular);
+  }
+
+  /* Titel auf der Hoehe des ersten Listenpunkts. */
+  .job__block .job__blockhead {
+    padding-top: var(--space-xs);
+  }
+
+  .job__items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: var(--hairline);
+  }
+
+  .job__itemrow {
+    padding-block: var(--space-xs);
+    border-top: var(--hairline);
+    font-weight: var(--fw-light);
+    line-height: var(--lh-body-tight);
+  }
+
+  .job__applybody {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-m);
+  }
+
+  .job__applybody p {
+    margin: 0;
+  }
+
+  .job__address {
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
+  }
+
+  @media (max-width: 47.99rem) {
+    .job__block,
+    .job__apply {
+      grid-template-columns: 1fr;
+      gap: var(--space-s);
+    }
+
+    .job__facts .row {
+      flex-direction: column;
+      gap: var(--space-3xs);
+    }
+
+    .job__facts .row__value {
+      text-align: left;
+    }
+  }
+</style>
