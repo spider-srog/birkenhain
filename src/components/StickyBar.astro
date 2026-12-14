@@ -10,8 +10,9 @@ interface Props {
 const { locale, page } = Astro.props;
 const t = useTranslations(locale);
 
-// Auf der Anmeldeseite selbst waere die Leiste ein Selbstverweis.
-const visible = page !== 'anmeldung';
+// Auf der Anmeldeseite selbst waere die Leiste ein Selbstverweis, auf den
+// Stellen lenkt sie von der Bewerbung ab.
+const visible = page !== 'anmeldung' && page !== 'stellen';
 const target = pathFor('anmeldung', locale);
 // Aus dem Entwurf uebernommen und nicht aus Projektdaten belegt: der
 // Wohnungsspiegel ist leer, ein Zimmermix liegt nicht vor. Die Liste ist
