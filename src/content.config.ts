@@ -94,26 +94,5 @@ const wohnungen = defineCollection({
   }),
 });
 
-/**
- * Offene Stellen auf /stellen. Die Projektzahlen stehen nicht im Text,
- * sondern als {wohnungen} und {baubereiche} und kommen aus projekt.json.
- */
-const stellen = defineCollection({
-  loader: file('src/data/stellen.json'),
-  schema: ({ image }) =>
-    z.object({
-      order: z.number().int().nonnegative().default(0),
-      titel: localized,
-      pensum: z.number().int().min(10).max(100),
-      bild: image(),
-      bildAlt: localized,
-      unterstellt: localized,
-      lead: localized,
-      aufgaben: z.array(localized).min(1),
-      profil: z.array(localized).min(1),
-      angebot: z.array(localized).min(1),
-      bewerbung: localized,
-    }),
-});
 
-export const collections = { baubereiche, galerie, distanzen, energie, wohnungen, stellen };
+export const collections = { baubereiche, galerie, distanzen, energie, wohnungen };

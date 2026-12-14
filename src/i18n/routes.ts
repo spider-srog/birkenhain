@@ -13,7 +13,6 @@ export const PAGES = [
   'anmeldung',
   'impressum',
   'datenschutz',
-  'stellen',
 ] as const;
 export type PageId = (typeof PAGES)[number];
 
@@ -31,7 +30,18 @@ const SLUGS: Record<PageId, Record<Locale, string>> = {
   anmeldung: { de: 'anmeldung', en: 'register' },
   impressum: { de: 'impressum', en: 'imprint' },
   datenschutz: { de: 'datenschutz', en: 'privacy' },
-  stellen: { de: 'stellen', en: 'jobs' },
+};
+
+/**
+ * Offene Stellen stehen auf realnorth.ch, nicht hier (Entscheid 14.12.2026:
+ * LinkedIn, birkenhain.ch und realnorth.ch zeigen dieselbe Ausschreibung,
+ * gepflegt wird sie nur auf realnorth.ch). /stellen/ und /en/jobs/ leiten
+ * dorthin weiter, alte Anker (#chefbauleitung, #junior-bauleitung) direkt
+ * auf die einzelne Stelle: public/stellen-weiterleitung.js.
+ */
+export const JOBS_URL: Record<Locale, string> = {
+  de: 'https://realnorth.ch/jobs/',
+  en: 'https://realnorth.ch/en/careers/',
 };
 
 /** Reihenfolge in Header und Footer. `home` ist das Logo, nicht ein Menuepunkt. */

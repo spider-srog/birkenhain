@@ -1,5 +1,21 @@
 ---
-import Stellen from '../../components/screens/Stellen.astro';
+import { JOBS_URL, withBase } from '../../i18n/routes';
+
+// Redirect to realnorth.ch, see JOBS_URL in src/i18n/routes.ts.
+const ziel = JOBS_URL.en;
 ---
 
-<Stellen locale="en" />
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers — Real North AG</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={ziel} />
+    <script is:inline src={withBase('/stellen-weiterleitung.js')}></script>
+    <meta http-equiv="refresh" content={`0; url=${ziel}`} />
+  </head>
+  <body>
+    <p>Our open positions are on <a href={ziel}>realnorth.ch/en/careers</a>.</p>
+  </body>
+</html>
