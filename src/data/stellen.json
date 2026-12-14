@@ -9,7 +9,10 @@
       "de": "Vogelperspektive über das Areal Im Birkenhain mit Photovoltaik- und Gründächern",
       "en": "Aerial view of Im Birkenhain with photovoltaic and green roofs"
     },
-    "unterstellt": { "de": "Stephan Rogger, CEO", "en": "Stephan Rogger, CEO" },
+    "unterstellt": {
+      "de": "Christian Peterhans, Projektleiter",
+      "en": "Christian Peterhans, project manager"
+    },
     "lead": {
       "de": "Wir bauen Im Birkenhain {wohnungen} Wohnungen in {baubereiche} gestaffelten Häusern. Die Ausführung beginnt im Sommer 2027 und dauert rund zwei Jahre. Für diese Baustelle und die Areale danach suchen wir eine Chefbauleiterin oder einen Chefbauleiter.",
       "en": "Im Birkenhain, we are building {wohnungen} apartments in {baubereiche} staggered buildings. Construction starts in summer 2027 and takes about two years. For this site and the developments that follow, we are looking for a head site manager."
@@ -77,8 +80,8 @@
         "en": "A site with {wohnungen} apartments that you lead from groundbreaking to handover"
       },
       {
-        "de": "Direkte Linie zur Geschäftsleitung: Sie berichten an Stephan Rogger, CEO",
-        "en": "A direct line to management: you report to Stephan Rogger, CEO"
+        "de": "Kurze Wege: Sie berichten an Christian Peterhans, Projektleiter",
+        "en": "Short lines: you report to Christian Peterhans, project manager"
       },
       {
         "de": "Arbeitsort: Baustelle Rudolfstetten-Friedlisberg und Büro im Unternehmer-Park 3 in Baar",
