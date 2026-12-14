@@ -12,8 +12,11 @@ import { projekt } from '../../lib/projekt';
  * eigenem Anker (#chefbauleitung, #junior-bauleitung), damit LinkedIn und
  * realnorth.ch direkt auf eine Stelle zeigen können.
  *
- * Projektzahlen stehen nicht im Text: {wohnungen} und {baubereiche} kommen
- * aus projekt.json, wie überall sonst.
+ * Die Stellen nennen den Anteil der Real North AG (278 Wohnungen in 16
+ * Häusern), nicht den ganzen Gestaltungsplan aus projekt.json — die Zahlen
+ * stehen deshalb ausgeschrieben in stellen.json. Eine Bauzeit wird bewusst
+ * nicht genannt. {wohnungen} und {baubereiche} bleiben als Platzhalter
+ * verfügbar, falls ein Text die Gesamtzahlen braucht.
  */
 interface Props {
   locale: Locale;
