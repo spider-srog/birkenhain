@@ -1,7 +1,7 @@
 ---
 import { existsSync } from 'node:fs';
 import logo from '../assets/logo.svg';
-import { LEGAL, pathFor, withBase, type Locale, type PageId } from '../i18n/routes';
+import { JOBS_URL, LEGAL, pathFor, withBase, type Locale } from '../i18n/routes';
 import { useTranslations, type TranslationKey } from '../i18n/ui';
 
 interface Props {
@@ -11,12 +11,13 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 
-const projectLinks: { page: PageId; label: string }[] = [
-  { page: 'lage', label: t('footer.linkLocation') },
-  { page: 'architektur', label: t('footer.linkArchitecture') },
-  { page: 'freiraum', label: t('footer.linkLandscape') },
-  { page: 'wohnungen', label: t('footer.linkRental') },
-  { page: 'stellen', label: t('footer.linkJobs') },
+// Die Stellen stehen auf realnorth.ch (JOBS_URL), deshalb href statt page.
+const projectLinks: { href: string; label: string }[] = [
+  { href: pathFor('lage', locale), label: t('footer.linkLocation') },
+  { href: pathFor('architektur', locale), label: t('footer.linkArchitecture') },
+  { href: pathFor('freiraum', locale), label: t('footer.linkLandscape') },
+  { href: pathFor('wohnungen', locale), label: t('footer.linkRental') },
+  { href: JOBS_URL[locale], label: t('footer.linkJobs') },
 ];
 
 // Der Planungsbericht liegt als Datei in public/, deshalb withBase. Fehlt
@@ -40,7 +41,7 @@ const reportHref = withBase(`/dokumente/${reportFile}`);
         {
           projectLinks.map((link) => (
             <li>
-              <a class="footer__link" href={pathFor(link.page, locale)}>
+              <a class="footer__link" href={link.href}>
                 {link.label}
               </a>
             </li>
