@@ -309,6 +309,11 @@ try {
                 bi_meldung($sitzung, $ok ? 'Haushalt aus der Planung entfernt.' : 'Haushalt nicht gefunden.');
                 bi_weiter($zurueck !== '' ? $zurueck : 'seite=umzug');
 
+            case 'abbruch':
+                $fehler = bu_abbruch_setzen(is_string($_POST['abbruch'] ?? null) ? $_POST['abbruch'] : '', $von);
+                bi_meldung($sitzung, $fehler ?? 'Abbruchtermin gespeichert.');
+                bi_weiter('seite=umzug');
+
             case 'umzug_import':
                 $json = '';
                 $datei = $_FILES['datei'] ?? null;

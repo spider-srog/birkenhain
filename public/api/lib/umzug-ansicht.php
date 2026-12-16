@@ -82,11 +82,19 @@ function bu_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
     ?>
   <div class="titelzeile">
     <div>
-      <p class="rubrik">Abbruch Islerenstrasse · voraussichtlich bis <?= bi_e(bu_datum_ch(BU_ABBRUCH)) ?></p>
+      <p class="rubrik">Abbruch Islerenstrasse · voraussichtlich <?= bi_e(bu_datum_ch(bu_abbruch())) ?></p>
       <h1>Umzugsplanung</h1>
     </div>
     <?php bu_unternav('umzug'); ?>
   </div>
+
+  <form class="abbruch" method="post" action="./?seite=umzug">
+    <?= bi_csrf($sitzung) ?>
+    <label for="u-abbruch">Abbruch voraussichtlich</label>
+    <input id="u-abbruch" name="abbruch" inputmode="numeric" placeholder="TT.MM.JJJJ" value="<?= bi_e(bu_datum_ch(bu_abbruch())) ?>">
+    <button type="submit" name="aktion" value="abbruch" class="knopf knopf--leise knopf--klein">Übernehmen</button>
+    <span class="leise">Massgebend für «endet vor dem Abbruch» und «frei vor dem Abbruch».</span>
+  </form>
 
   <?php bi_hinweis($meldung); ?>
 
@@ -381,7 +389,7 @@ function bu_seite_haushalt(array $sitzung, array $h, array $wohnungen, array $ve
               <input id="h-erw" name="erwachsene" inputmode="numeric" maxlength="2" value="<?= bi_e($w('erwachsene')) ?>" placeholder="leer = unbekannt"><?= $fehltext('erwachsene') ?></p>
             <p class="feld"><label for="h-kinder">Kinder: Jahrgang oder Alter</label>
               <input id="h-kinder" name="kinder" value="<?= bi_e($w('kinder')) ?>" placeholder="z. B. 2015, 2019 oder 7, 11"><?= $fehltext('kinder') ?>
-              <?php if ($alter !== []) : ?><span class="feld__hilfe">heute <?= bi_e(implode(', ', $alter)) ?> Jahre alt; beim Abbruch etwa <?= bi_e(implode(', ', array_map(static fn (int $a): int => $a + (int) substr(BU_ABBRUCH, 0, 4) - bu_jahr(), $alter))) ?></span><?php endif; ?></p>
+              <?php if ($alter !== []) : ?><span class="feld__hilfe">heute <?= bi_e(implode(', ', $alter)) ?> Jahre alt; beim Abbruch etwa <?= bi_e(implode(', ', array_map(static fn (int $a): int => $a + (int) substr(bu_abbruch(), 0, 4) - bu_jahr(), $alter))) ?></span><?php endif; ?></p>
           </div>
           <p class="feld"><label for="h-einw">Einwendung gegen den Gestaltungsplan</label>
             <select id="h-einw" name="einwendung">
@@ -485,7 +493,7 @@ function bu_seite_zielwohnungen(array $sitzung, array $alle, array $f, int $auss
     <a class="kennzahl" href="?seite=zielwohnungen&amp;frei=zugeteilt"><span class="kennzahl__wert"><?= bi_e($kz['zugeteilt']) ?></span><span class="kennzahl__text">Einem Haushalt zugeteilt</span></a>
     <a class="kennzahl" href="?seite=zielwohnungen&amp;frei=frei"><span class="kennzahl__wert"><?= bi_e($kz['total'] - $kz['zugeteilt']) ?></span><span class="kennzahl__text">Ohne Zuteilung</span></a>
   </section>
-  <p class="leise schmal">«Frei vor dem Abbruch» heisst: heute leer, oder gekündigt bzw. befristet bis spätestens <?= bi_e(bu_datum_ch(BU_ABBRUCH)) ?>. Alle übrigen Wohnungen sind unbefristet vermietet; sie werden frei, wenn die Mieterschaft kündigt. Den neuen Stand bringt ein neuer Import aus GaraioREM.</p>
+  <p class="leise schmal">«Frei vor dem Abbruch» heisst: heute leer, oder gekündigt bzw. befristet bis spätestens <?= bi_e(bu_datum_ch(bu_abbruch())) ?>. Alle übrigen Wohnungen sind unbefristet vermietet; sie werden frei, wenn die Mieterschaft kündigt. Den neuen Stand bringt ein neuer Import aus GaraioREM.</p>
 
   <form class="filter" method="get" action="./">
     <input type="hidden" name="seite" value="zielwohnungen">
