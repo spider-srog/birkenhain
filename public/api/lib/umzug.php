@@ -751,15 +751,16 @@ function bu_haushalt_loeschen(int $id, string $von): bool
  * nichts steht. Was das Team erfasst hat — Haushalt, Kinder, Ziel, Status,
  * Bemerkungen — fasst er nie an. Haushalte, die im Import fehlen, bleiben.
  *
- * Zielwohnungen: werden ganz nachgeführt.
+ * Zielwohnungen: werden ganz nachgeführt. `zielwohnungen_entfernen` (Liste
+ * von Schlüsseln) nimmt Wohnungen heraus, die keinem Haushalt zugeteilt sind.
  *
  * @return array{ok: bool, fehler?: string, neu?: int, aktualisiert?: int, wohnungen?: int}
  */
 function bu_import(string $json, string $von): array
 {
     $daten = json_decode($json, true);
-    if (!is_array($daten) || (!isset($daten['haushalte']) && !isset($daten['zielwohnungen']))) {
-        return ['ok' => false, 'fehler' => 'Keine gültige Importdatei: erwartet wird JSON mit «haushalte» und/oder «zielwohnungen».'];
+    if (!is_array($daten) || (!isset($daten['haushalte']) && !isset($daten['zielwohnungen']) && !isset($daten['zielwohnungen_entfernen']))) {
+        return ['ok' => false, 'fehler' => 'Keine gültige Importdatei: erwartet wird JSON mit «haushalte», «zielwohnungen» oder «zielwohnungen_entfernen».'];
     }
 
     $s = static fn (mixed $v, int $max = 300): string => is_scalar($v) ? mb_substr(trim(bh_strip_control((string) $v)), 0, $max) : '';
@@ -768,6 +769,8 @@ function bu_import(string $json, string $von): array
     $neu = 0;
     $aktualisiert = 0;
     $wohnungen = 0;
+    $entfernt = 0;
+    $behalten = [];
 
     $db->beginTransaction();
     try {
@@ -842,16 +845,37 @@ function bu_import(string $json, string $von): array
             $wohnungen++;
         }
 
+        foreach (is_array($daten['zielwohnungen_entfernen'] ?? null) ? $daten['zielwohnungen_entfernen'] : [] as $schluessel) {
+            $schluessel = $s($schluessel);
+            if ($schluessel === '') {
+                continue;
+            }
+            $stmt = $db->prepare('SELECT z.id, (SELECT COUNT(*) FROM bi_haushalte h WHERE h.ziel_wohnung_id = z.id) AS zugeteilt
+                FROM bi_zielwohnungen z WHERE z.schluessel = ?');
+            $stmt->execute([$schluessel]);
+            $z = $stmt->fetch();
+            if (!is_array($z)) {
+                continue;
+            }
+            if ((int) $z['zugeteilt'] > 0) {
+                $behalten[] = $schluessel;
+                continue;
+            }
+            $db->prepare('DELETE FROM bi_zielwohnungen WHERE id = ?')->execute([$z['id']]);
+            $entfernt++;
+        }
+
         $db->prepare('INSERT INTO bi_importe (zeit, benutzer, stand, quelle, haushalte_neu, haushalte_aktualisiert, wohnungen) VALUES (?, ?, ?, ?, ?, ?, ?)')
             ->execute([$jetzt, $von, $s($daten['stand'] ?? '', 20), $s($daten['quelle'] ?? '', 500), $neu, $aktualisiert, $wohnungen]);
-        bi_protokoll($von, 'Umzugsdaten importiert', '', "{$neu} Haushalte neu, {$aktualisiert} nachgeführt, {$wohnungen} Zielwohnungen");
+        bi_protokoll($von, 'Umzugsdaten importiert', '', "{$neu} Haushalte neu, {$aktualisiert} nachgeführt, {$wohnungen} Zielwohnungen"
+            . ($entfernt > 0 ? ", {$entfernt} Zielwohnungen entfernt" : ''));
         $db->commit();
     } catch (Throwable $fehler) {
         $db->rollBack();
         throw $fehler;
     }
 
-    return ['ok' => true, 'neu' => $neu, 'aktualisiert' => $aktualisiert, 'wohnungen' => $wohnungen];
+    return ['ok' => true, 'neu' => $neu, 'aktualisiert' => $aktualisiert, 'wohnungen' => $wohnungen, 'entfernt' => $entfernt, 'behalten' => $behalten];
 }
 
 function bu_importe(): array

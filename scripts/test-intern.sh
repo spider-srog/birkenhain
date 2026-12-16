@@ -281,6 +281,9 @@ check "neuer Import: Quellfeld nachgeführt" "$(db "SELECT zimmer FROM bi_hausha
 check "neuer Import: Erfasstes bleibt" "$(db "SELECT telefon || ' ' || status FROM bi_haushalte WHERE id=$H1")" "222 gespraech"
 check "neuer Import: Haushalt und Ziel bleiben" "$(db "SELECT erwachsene || ' ' || ziel_art FROM bi_haushalte WHERE id=$H3")" "2 wohnung"
 check "neuer Import: keine Doppel" "$(db 'SELECT COUNT(*) FROM bi_haushalte')" "4"
+c -o /dev/null -F csrf="$T" -F aktion=umzug_import -F 'daten={"zielwohnungen_entfernen": ["Z.02", "Z.01", "gibt-es-nicht"]}' "$BASE/intern/?seite=umzug-import"
+check "Zielwohnung entfernt, zugeteilte bleibt" "$(db "SELECT group_concat(schluessel) FROM (SELECT schluessel FROM bi_zielwohnungen ORDER BY schluessel)")" "Z.01,Z.03"
+check "Rückmeldung zum Entfernen" "$(c "$BASE/intern/?seite=umzug" | grep -c '1 Zielwohnungen entfernt. Nicht entfernt, weil einem Haushalt zugeteilt: Z.01')" "1"
 
 c -o /dev/null -d csrf="$T" -d aktion=haushalt_notiz -d haushalt="$H4" --data-urlencode 'text=Gemeinde <b>angefragt</b>' "$BASE/intern/"
 check "Notiz zum Haushalt, maskiert" "$(c "$BASE/intern/?haushalt=$H4" | grep -c '&lt;b&gt;angefragt')" "1"

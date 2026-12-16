@@ -188,10 +188,10 @@ for r in wb2['Wohnungen'].iter_rows(min_row=5, values_only=True):
 
 # --- Zielwohnungen -----------------------------------------------------------
 ziel = []
-# Ziel-Liegenschaften: alle ausser 1006 (Abbruch), 1008 (verkauft), 2003 (beendet),
-# 2005 (USA) und den Musterbuchhaltungen 999x.
+# Ziel-Liegenschaften: die der Real North AG ausser 1006 (Abbruch) und 1008 (verkauft).
+# Nicht dabei: Birkenweg (2002), Saland (2003), USA (2005), Musterbuchhaltungen 999x.
 ve_ok = {'356': 'Staldenrain (1001)', '357': 'Corneliaweg 4 (1002)', '358': 'Chörenmatt (1003)', '360': 'Habsburg Zentrum (1004)',
-         '361': 'Mutschellen Wohnen (1005)', '363': 'Rennweg (1007)', '366': 'Birkenweg (2002)'}
+         '361': 'Mutschellen Wohnen (1005)', '363': 'Rennweg (1007)'}
 rows = q("""select o.*, h.verwaltungseinheit_id ve, a.strasse, a.plz, a.ort from objekte o join haeuser h on h.id=o.haus_id
     join adressen a on a.id=h.adresse_id where h.verwaltungseinheit_id in (%s) order by o.referenz""" % ','.join("'%s'" % v for v in ve_ok))
 for o in rows:
