@@ -29,11 +29,11 @@ if (!defined('BIRKENHAIN_ENTRY')) {
 require_once __DIR__ . '/intern.php';
 
 /**
- * Voraussichtlicher Abbruch: «in drei Jahren» ab Dezember 2026. Dient nur
- * dazu, Verträge und Wohnungen zu markieren, die vorher auslaufen oder
- * frei werden.
+ * Voraussichtlicher Abbruch, solange im Bereich nichts anderes eingetragen
+ * ist. Dient nur dazu, Verträge und Wohnungen zu markieren, die vorher
+ * auslaufen oder frei werden; eingestellt wird er auf der Seite «Umzug».
  */
-const BU_ABBRUCH = '2029-12-31';
+const BU_ABBRUCH_STANDARD = '2030-12-31';
 
 const BU_STATUS = [
     'offen' => 'Offen',
@@ -131,6 +131,12 @@ function bu_db(): PDO
         belegt_seit TEXT NOT NULL DEFAULT '',
         importiert_at INTEGER NOT NULL DEFAULT 0
     )");
+    $db->exec("CREATE TABLE IF NOT EXISTS bi_einstellungen (
+        schluessel TEXT PRIMARY KEY,
+        wert TEXT NOT NULL,
+        geaendert_at INTEGER NOT NULL,
+        geaendert_von TEXT NOT NULL
+    )");
     $db->exec("CREATE TABLE IF NOT EXISTS bi_importe (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         zeit INTEGER NOT NULL,
@@ -144,6 +150,37 @@ function bu_db(): PDO
 
     $bereit = true;
     return $db;
+}
+
+/** Voraussichtlicher Abbruch als ISO-Datum. */
+function bu_abbruch(): string
+{
+    static $wert = null;
+    if ($wert === null) {
+        $stmt = bu_db()->prepare('SELECT wert FROM bi_einstellungen WHERE schluessel = ?');
+        $stmt->execute(['abbruch']);
+        $gespeichert = $stmt->fetchColumn();
+        $wert = is_string($gespeichert) && bu_datum_iso($gespeichert) !== '' ? $gespeichert : BU_ABBRUCH_STANDARD;
+    }
+    return $wert;
+}
+
+/** Setzt den voraussichtlichen Abbruch. Gibt einen Fehlertext zurück oder null. */
+function bu_abbruch_setzen(string $eingabe, string $von): ?string
+{
+    $iso = bu_datum_iso($eingabe);
+    if ($iso === '') {
+        return 'Datum als TT.MM.JJJJ angeben.';
+    }
+    $alt = bu_abbruch();
+    if ($iso === $alt) {
+        return null;
+    }
+    bu_db()->prepare('INSERT INTO bi_einstellungen (schluessel, wert, geaendert_at, geaendert_von) VALUES (?, ?, ?, ?)
+        ON CONFLICT(schluessel) DO UPDATE SET wert = excluded.wert, geaendert_at = excluded.geaendert_at, geaendert_von = excluded.geaendert_von')
+        ->execute(['abbruch', $iso, time(), $von]);
+    bi_protokoll($von, 'Abbruchtermin geändert', '', bu_datum_ch($alt) . ' → ' . bu_datum_ch($iso));
+    return null;
 }
 
 function bu_schluessel(int $id): string
@@ -243,7 +280,7 @@ function bu_jahre_seit(string $iso): ?int
 
 function bu_vor_abbruch(string $iso): bool
 {
-    return $iso !== '' && $iso <= BU_ABBRUCH;
+    return $iso !== '' && $iso <= bu_abbruch();
 }
 
 /** Wörter eines Namens, klein, ohne Akzente — für den Abgleich mit Anmeldungen. */
