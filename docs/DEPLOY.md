@@ -261,6 +261,37 @@ Nr. …».
 **Benachrichtigung.** Die interne Mail nach jedem Eingang enthält einen
 Link direkt auf die Anmeldung (`/intern/?id=…`).
 
+### Umzugsplanung (`/intern/?seite=umzug`)
+
+Für die Haushalte, die dem Neubau weichen: Liegenschaft 1006 Islerenstrasse
+(Islerenstrasse 15/17, Obere Dorfstrasse 78–88) und Islerenstrasse 18/20.
+
+| Seite | Was |
+| --- | --- |
+| Haushalte | Wohnung, Mieter, Haushalt (Erwachsene, Kinder mit Alter), Mieter seit, befristeter Vertrag hervorgehoben, Website-Anmeldung, Ziel, Status; Filter und CSV |
+| Haushalt (`?haushalt=…`) | alles bearbeiten, Ziel wählen (Wohnung der Real North AG, Im Birkenhain, ausserhalb), Notizen, Verlauf |
+| Zielwohnungen | Wohnungen der übrigen Liegenschaften mit Belegung laut GaraioREM und Zuteilung |
+| Import | JSON aus `scripts/umzug-aufbereiten.py` hochladen |
+
+**Daten.** Die Personendaten kommen **nie ins Repository**. Ablauf:
+
+```
+python3 scripts/umzug-aufbereiten.py --dump Backup_realnorth.bak \
+  --spiegel Mieterspiegel_1006.xlsx --liste1820 Mieterliste_18-20.xlsx
+```
+
+erzeugt `umzug-import.json`; die Datei unter «Umzug → Import» hochladen und
+danach löschen. Ein neuer Import führt Wohnung, Miete, Vertragsparteien,
+Nebenobjekte und Kündigungen nach, füllt Kontakt und Vertragsdaten nur, wo
+nichts steht, und lässt alles, was das Team erfasst hat, unberührt.
+
+**Abgleich mit der Website.** Ein Haushalt gilt als angemeldet, wenn eine
+seiner E-Mail-Adressen in der Interessentenliste steht; stimmt nur der Name
+überein, steht «Name gleich» — dann bitte prüfen.
+
+**Befristete Verträge** sind in der Liste markiert; gefüllt, wenn sie vor
+dem voraussichtlichen Abbruch (`BU_ABBRUCH`, 31.12.2029) auslaufen.
+
 **Tests.** `npm run test:intern`, läuft in der CI.
 
 ## Anmeldungen auslesen ohne Anmeldung am Bereich

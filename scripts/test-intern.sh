@@ -210,6 +210,87 @@ check "Protokoll ohne Spur der Person" "$(db "SELECT COUNT(*) FROM bi_protokoll 
 check "Löschung protokolliert" "$(db "SELECT COUNT(*) FROM bi_protokoll WHERE aktion='Anmeldung gelöscht'")" "1"
 check "Liste der Datei nachgeführt" "$(grep -c 'anna@example.test' "$DATA/anmeldungen.csv" || true)" "0"
 
+# --- Umzugsplanung -----------------------------------------------------
+
+check "Umzug ohne Daten: Hinweis auf den Import" "$(c "$BASE/intern/?seite=umzug" | grep -c 'Noch keine Haushalte')" "1"
+
+cat > "$TMP/umzug.json" <<'JSON'
+{"stand": "2026-12-16", "quelle": "Test",
+ "haushalte": [
+  {"schluessel": "T.01#1", "liegenschaft": "Test (1)", "verwaltung": "Real North AG", "adresse": "Teststrasse 1", "geschoss": "EG", "wohnung": "T.01", "zimmer": "3.5", "flaeche": "80", "miete": "1700", "mieter": "Beat Keller", "telefon": "111", "email": "beat@example.test", "mieter_seit": "2001-03-01"},
+  {"schluessel": "T.02#2", "liegenschaft": "Test (1)", "adresse": "Teststrasse 1", "geschoss": "1. Stock", "wohnung": "T.02", "zimmer": "2.5", "mieter": "Carla Brunner", "email": "carla.andere@example.test"},
+  {"schluessel": "T.03#3", "liegenschaft": "Test (1)", "adresse": "Teststrasse 3", "geschoss": "2. Stock", "wohnung": "T.03", "zimmer": "4.5", "mieter": "Emil Frei", "mieter_seit": "2010-05-01", "befristet_bis": "2029-03-31", "einwendung": true},
+  {"schluessel": "T.04#4", "liegenschaft": "Test (1)", "adresse": "Teststrasse 3", "geschoss": "3. Stock", "wohnung": "T.04", "zimmer": "3.5", "mieter": "Gemeinde Testdorf", "gekuendigt_per": "2027-03-31"}
+ ],
+ "zielwohnungen": [
+  {"schluessel": "Z.01", "liegenschaft": "Ziel (2)", "adresse": "Zielweg 1, 8965 Berikon", "geschoss": "EG", "objektart": "Wohnung", "zimmer": "4.5", "flaeche": "95", "miete": "1900", "status": "leer"},
+  {"schluessel": "Z.02", "liegenschaft": "Ziel (2)", "adresse": "Zielweg 1, 8965 Berikon", "geschoss": "1. Stock", "objektart": "Wohnung", "zimmer": "3.5", "status": "belegt", "belegt_seit": "2015-01-01"},
+  {"schluessel": "Z.03", "liegenschaft": "Ziel (2)", "adresse": "Zielweg 3, 8965 Berikon", "geschoss": "2. Stock", "objektart": "Wohnung", "zimmer": "2.5", "status": "gekuendigt", "frei_ab": "2027-04-01"}
+ ]}
+JSON
+
+check "Import ohne Token abgewiesen" \
+  "$(status_of -F aktion=umzug_import -F "datei=@$TMP/umzug.json" "$BASE/intern/?seite=umzug-import")" "400"
+check "Import einer Datei" \
+  "$(c -o /dev/null -w '%{http_code}' -F csrf="$T" -F aktion=umzug_import -F "datei=@$TMP/umzug.json" "$BASE/intern/?seite=umzug-import")" "303"
+check "Haushalte und Zielwohnungen angelegt" "$(db 'SELECT COUNT(*) FROM bi_haushalte')/$(db 'SELECT COUNT(*) FROM bi_zielwohnungen')" "4/3"
+check "Rückmeldung zum Import" "$(c "$BASE/intern/?seite=umzug" | grep -c '4 Haushalte neu, 0 nachgeführt, 3 Zielwohnungen')" "1"
+check "unbrauchbarer Import: 422" \
+  "$(status_of -F csrf="$T" -F aktion=umzug_import -F 'daten={"x":1}' "$BASE/intern/?seite=umzug-import")" "422"
+
+zeilen() { c "$1" | grep -o 'data-href="?haushalt=' | wc -l | tr -d ' '; }
+check "Liste zeigt alle Haushalte" "$(zeilen "$BASE/intern/?seite=umzug")" "4"
+check "befristet hervorgehoben" "$(c "$BASE/intern/?seite=umzug" | grep -c 'class="ist-befristet"')" "1"
+check "Filter befristet" "$(zeilen "$BASE/intern/?seite=umzug&merkmal=befristet")" "1"
+check "Filter Einwendung" "$(zeilen "$BASE/intern/?seite=umzug&merkmal=einwendung")" "1"
+check "Website: per E-Mail und per Name erkannt" "$(zeilen "$BASE/intern/?seite=umzug&merkmal=website")" "2"
+
+H1="$(db "SELECT id FROM bi_haushalte WHERE schluessel='T.01#1'")"
+H3="$(db "SELECT id FROM bi_haushalte WHERE schluessel='T.03#3'")"
+H4="$(db "SELECT id FROM bi_haushalte WHERE schluessel='T.04#4'")"
+Z1="$(db "SELECT id FROM bi_zielwohnungen WHERE schluessel='Z.01'")"
+check "Haushalt zeigt die Website-Anmeldung" "$(c "$BASE/intern/?haushalt=$H1" | grep -c 'hat sich auf die Interessentenliste gesetzt')" "1"
+check "Anmeldung verweist auf die Umzugsplanung" "$(c "$BASE/intern/?id=$BEAT" | grep -c 'Zur Umzugsplanung')" "1"
+check "Interessentenliste markiert Mieter" "$(c "$BASE/intern/" | grep -c ">Mieter</a>")" "2"
+
+speichern() { c -o /dev/null -w '%{http_code}' -d csrf="$T" -d aktion=haushalt_speichern "$@" "$BASE/intern/"; }
+check "Haushalt speichern" "$(speichern -d haushalt="$H3" --data-urlencode 'mieter=Emil Frei' -d erwachsene=2 \
+  --data-urlencode 'kinder=2015, 7' -d status=angebot -d ziel_art=wohnung -d ziel_wohnung_id="$Z1" -d umzug_per=01.04.2027 \
+  -d befristet_bis=31.03.2029 -d mieter_seit=01.05.2010)" "303"
+check "Kinder als Jahrgänge" "$(db "SELECT kinder FROM bi_haushalte WHERE id=$H3")" "$(( $(date +%Y) - 7 )), 2015"
+check "Ziel und Status gespeichert" "$(db "SELECT status || ' ' || ziel_art || ' ' || ziel_wohnung_id || ' ' || umzug_per FROM bi_haushalte WHERE id=$H3")" "angebot wohnung $Z1 2027-04-01"
+check "Änderung im Verlauf" "$(c "$BASE/intern/?haushalt=$H3" | grep -c 'Status: Offen → Angebot gemacht')" "1"
+check "Zielwohnung zeigt die Zuteilung" "$(c "$BASE/intern/?seite=zielwohnungen&frei=zugeteilt" | grep -c "?haushalt=$H3")" "1"
+check "ungültiges Datum: 422" "$(speichern -d haushalt="$H3" -d umzug_per=32.13.2027)" "422"
+check "und nichts geändert" "$(db "SELECT umzug_per FROM bi_haushalte WHERE id=$H3")" "2027-04-01"
+check "fehlende Felder bleiben" \
+  "$(speichern -d haushalt="$H1" -d status=gespraech >/dev/null; db "SELECT telefon || ' ' || status FROM bi_haushalte WHERE id=$H1")" "111 gespraech"
+
+speichern -d haushalt="$H1" -d telefon=222 >/dev/null
+sed -e 's/"telefon": "111"/"telefon": "333"/' -e 's/"zimmer": "3.5", "flaeche": "80"/"zimmer": "4.5", "flaeche": "80"/' "$TMP/umzug.json" > "$TMP/umzug2.json"
+c -o /dev/null -F csrf="$T" -F aktion=umzug_import -F "datei=@$TMP/umzug2.json" "$BASE/intern/?seite=umzug-import"
+check "neuer Import: Quellfeld nachgeführt" "$(db "SELECT zimmer FROM bi_haushalte WHERE id=$H1")" "4.5"
+check "neuer Import: Erfasstes bleibt" "$(db "SELECT telefon || ' ' || status FROM bi_haushalte WHERE id=$H1")" "222 gespraech"
+check "neuer Import: Haushalt und Ziel bleiben" "$(db "SELECT erwachsene || ' ' || ziel_art FROM bi_haushalte WHERE id=$H3")" "2 wohnung"
+check "neuer Import: keine Doppel" "$(db 'SELECT COUNT(*) FROM bi_haushalte')" "4"
+
+c -o /dev/null -d csrf="$T" -d aktion=haushalt_notiz -d haushalt="$H4" --data-urlencode 'text=Gemeinde <b>angefragt</b>' "$BASE/intern/"
+check "Notiz zum Haushalt, maskiert" "$(c "$BASE/intern/?haushalt=$H4" | grep -c '&lt;b&gt;angefragt')" "1"
+check "Protokoll verlinkt den Haushalt" "$([ "$(c "$BASE/intern/?seite=protokoll" | grep -c "?haushalt=$H3")" -gt 0 ] && echo ja)" "ja"
+
+UCSV="$(c "$BASE/intern/?seite=umzug-csv")"
+check "CSV Umzug: Kopfzeile" "$(printf '%s' "$UCSV" | head -1 | grep -c 'Befristet bis')" "1"
+check "CSV Umzug: befristet" "$(printf '%s' "$UCSV" | grep 'Emil Frei' | grep -c '31.03.2029')" "1"
+check "CSV Umzug: Filter" "$(c "$BASE/intern/?seite=umzug-csv&merkmal=befristet" | tail -n +2 | grep -c 'Teststrasse')" "1"
+
+c -o /dev/null -d csrf="$T" -d aktion=haushalt_loeschen -d haushalt="$H4" "$BASE/intern/"
+check "Entfernen ohne Häkchen entfernt nicht" "$(db "SELECT COUNT(*) FROM bi_haushalte WHERE id=$H4")" "1"
+c -o /dev/null -d csrf="$T" -d aktion=haushalt_loeschen -d haushalt="$H4" -d bestaetigt=1 "$BASE/intern/"
+check "Haushalt entfernt, samt Notizen" "$(db "SELECT (SELECT COUNT(*) FROM bi_haushalte WHERE id=$H4) + (SELECT COUNT(*) FROM bi_notizen WHERE email_hash='haushalt:$H4')")" "0"
+check "Seiten der Umzugsplanung antworten" \
+  "$(for s in umzug zielwohnungen umzug-import; do printf '%s ' "$(status_of "$BASE/intern/?seite=$s")"; done)" "200 200 200 "
+check "unbekannter Haushalt: 404" "$(status_of "$BASE/intern/?haushalt=999")" "404"
+
 # --- Abmelden -----------------------------------------------------------
 
 c -o /dev/null -d csrf="$T" -d aktion=abmelden "$BASE/intern/"
