@@ -21,7 +21,8 @@ return [
     // Erzeugen mit: openssl rand -base64 48
     'opt_in_secret' => '',
 
-    // Schützt den Abruf der Anmeldeliste über /api/liste.php. Nur der
+    // Schützt den Abruf der Anmeldeliste über /api/liste.php und ist der
+    // Hauptzugang zu /intern/ (E-Mail-Feld leer lassen). Nur der
     // Hash, nie das Passwort selbst. Erzeugen mit:
     //   php -r "echo password_hash('…', PASSWORD_DEFAULT);"
     // Bewusst auskommentiert: ohne Eintrag gilt der Hash aus

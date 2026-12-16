@@ -224,7 +224,46 @@ Apache sitzt und `.htaccess` damit ignoriert wird.
       `sitemap.xml` im Browser prüfen
 - [ ] Passwortschutz entfernen
 
-## Anmeldungen auslesen
+## Interner Bereich: `https://birkenhain.ch/intern/`
+
+Die Interessentenliste für die Vermietung, im Auftritt der Real North AG.
+
+| Seite | Was |
+| --- | --- |
+| Interessenten | Liste mit Suche, Filtern (Status, Zimmer, Fläche, Bezug, Wunsch, Einstellplatz), Sortierung, Kennzahlen; Markierte auf einen Status setzen, ihre E-Mail-Adressen für Bcc holen oder als CSV laden |
+| Anmeldung (`?id=…`) | Kontakt, Wohnungswunsch, Bemerkung; Status, Notizen, Verlauf; Löschen auf Wunsch der Person |
+| Erfassen | Interessenten von Hand eintragen, etwa nach einem Anruf |
+| Auswertung | Eingänge pro Woche, Verteilung nach Status, Zimmer, Fläche, Bezug, Einstellplatz, Wünschen, Sprache |
+| Aussortiert | was die Spamabwehr zurückhielt, mit Grund; «Übernehmen» holt es auf die Liste |
+| Konten | persönliche Zugänge anlegen, Passwort neu erzeugen, löschen; eigenes Passwort ändern |
+| Protokoll | wer wann was geändert hat |
+
+**Zugang.** Am ersten Tag mit dem Hauptzugang: E-Mail-Feld leer lassen,
+dasselbe Passwort wie für `liste.php` (`list_password_hash`). Danach unter
+«Konten» persönliche Zugänge anlegen; das Passwort erzeugt der Server und
+zeigt es einmal an. Gespeichert wird nur der bcrypt-Hash.
+
+**Sitzung.** Ein Cookie `bh_intern`, nur für den Pfad `/intern/`,
+`HttpOnly`, `Secure`, `SameSite=Lax`. Im Cookie steht ein Zufallswert, in
+der Datenbank sein SHA-256. Nach vier Stunden ohne Klick oder spätestens
+nach zwölf Stunden ist die Sitzung zu. Besucherinnen der Website bekommen
+kein Cookie — die Aussage der Datenschutzerklärung gilt für sie weiter.
+Jede Änderung braucht zusätzlich das Token aus dem Formular; ein fremder
+`Origin` wird abgewiesen. Zehn Fehlversuche pro Stunde und IP, dann 429.
+
+**Daten.** Dieselbe SQLite-Datei wie das Formular. Die Tabelle `signups`
+bleibt unverändert; Status, Notizen, Protokoll, Konten und Sitzungen liegen
+in eigenen Tabellen mit dem Präfix `bi_`, verknüpft über den Hash der
+E-Mail-Adresse. Wird eine Anmeldung gelöscht, gehen Status, Notizen und
+ihre Protokollzeilen mit; im Protokoll bleibt nur «Anmeldung gelöscht,
+Nr. …».
+
+**Benachrichtigung.** Die interne Mail nach jedem Eingang enthält einen
+Link direkt auf die Anmeldung (`/intern/?id=…`).
+
+**Tests.** `npm run test:intern`, läuft in der CI.
+
+## Anmeldungen auslesen ohne Anmeldung am Bereich
 
 **Der kurze Weg: `https://birkenhain.ch/api/liste.php`.** Passwort
 eingeben, Tabelle lesen, bei Bedarf als CSV herunterladen. Die Seite ist
@@ -314,8 +353,9 @@ jeder Besucherin an Google senden, was die Datenschutzerklärung zu Recht
 ausschliesst.
 
 Aussortierte Anmeldungen werden **nicht verworfen**, sondern 90 Tage in
-der Tabelle `spam` aufbewahrt und auf `liste.php` unter «aussortiert»
-samt Begründung angezeigt. Ein Fehlgriff bleibt damit sichtbar und
+der Tabelle `spam` aufbewahrt und unter `/intern/` → «Aussortiert»
+(sowie auf `liste.php`) samt Begründung angezeigt; von dort lassen sie
+sich auf die Liste übernehmen. Ein Fehlgriff bleibt damit sichtbar und
 nachholbar. Die Antwort an die Absenderin ist dieselbe wie bei Erfolg —
 ein Bot soll nicht lernen, welches Merkmal ihn verraten hat.
 

@@ -63,6 +63,11 @@ jobs:
       - name: Endpoint-Verhalten
         run: npm run test:endpoint
 
+      # Der interne Bereich /intern/: Zugang, Sitzung, CSRF, Filter,
+      # Status, Notizen, Export, Erfassen, Spam übernehmen, Konten, Löschen.
+      - name: Interner Bereich
+        run: npm run test:intern
+
       # Prüft die zugesagten Projektfakten: 300 Mietwohnungen, 17 Baubereiche,
       # 3–8 Vollgeschosse, autofrei, keine Mietpreise, kein Vermietungsstart.
       # Bricht ab, wenn eine davon verletzt wird.
@@ -93,6 +98,9 @@ jobs:
           test -f dist/.htaccess
           test -f dist/api/anmeldung.php
           test -f dist/api/liste.php
+          test -f dist/intern/index.php
+          test -f dist/intern/.htaccess
+          test -f dist/api/lib/intern.php
           # Die @font-face-Regel liegt in public/ und muss mitkommen.
           test -f dist/fonts/readex-pro.css
           # Die Schriftdatei selbst entscheidet, ob das Artefakt direkt
@@ -348,6 +356,7 @@ jobs:
           test -f dist/index.html
           test -f dist/.htaccess
           test -f dist/api/anmeldung.php
+          test -f dist/intern/index.php
           test -s dist/fonts/readex-pro-variable.woff2
 
           SRC_SHA="$(git rev-parse HEAD)"

@@ -1,0 +1,339 @@
+<?php
+
+/**
+ * /intern/ — Interessentenliste für die Vermietung.
+ *
+ * Ein Einstiegspunkt für alle Seiten. GET zeigt, POST ändert und leitet
+ * danach mit 303 weiter (Post/Redirect/Get), damit ein Neuladen nichts
+ * doppelt abschickt. Ausnahmen sind die beiden Antworten, die ein frisch
+ * erzeugtes Passwort zeigen: das soll nirgends zwischengespeichert werden.
+ *
+ * Logik in `api/lib/intern.php`, Ausgabe in `api/lib/intern-ansicht.php`.
+ */
+
+declare(strict_types=1);
+
+define('BIRKENHAIN_ENTRY', true);
+define('BI_WEB', __DIR__);
+
+require __DIR__ . '/../api/lib/intern.php';
+require __DIR__ . '/../api/lib/intern-ansicht.php';
+
+header('X-Robots-Tag: noindex, nofollow, noarchive');
+header('Cache-Control: no-store, max-age=0');
+header('Referrer-Policy: no-referrer');
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+
+/** Weiter nach einem POST. Nur Abfrageteile, nie eine fremde Adresse. */
+function bi_weiter(string $query = ''): never
+{
+    $query = bi_sichere_query($query);
+    header('Location: ' . ($query === '' ? './' : '?' . $query), true, 303);
+    exit;
+}
+
+function bi_sichere_query(string $query): string
+{
+    return preg_match('/^[A-Za-z0-9=&%._~+\-]*$/', $query) === 1 ? $query : '';
+}
+
+/** Zurück zur Liste, mit dem Filter, aus dem man kam. */
+function bi_zurueck(): string
+{
+    return bi_sichere_query(is_string($_POST['zurueck'] ?? null) ? $_POST['zurueck'] : '');
+}
+
+function bi_detail_query(int $id, string $zurueck): string
+{
+    return 'id=' . $id . ($zurueck !== '' ? '&z=' . rawurlencode($zurueck) : '');
+}
+
+/** Die markierten Anmeldungen, in der Reihenfolge der Liste. */
+function bi_markierte(): array
+{
+    $ids = $_POST['ids'] ?? [];
+    if (!is_array($ids)) {
+        return [];
+    }
+    $ids = array_flip(array_map('intval', $ids));
+    return array_values(array_filter(bi_anmeldungen(), static fn (array $a): bool => isset($ids[$a['id']])));
+}
+
+function bi_csv_senden(array $anmeldungen, string $name): never
+{
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $name . '-' . date('Y-m-d') . '.csv"');
+    echo bi_csv($anmeldungen);
+    exit;
+}
+
+/** Fehlversuche in der laufenden Stunde, ohne mitzuzählen. */
+function bi_fehlversuche(string $bucket): int
+{
+    $stmt = bi_db()->prepare('SELECT hits FROM rate_limit WHERE bucket = ? AND window_start = ?');
+    $stmt->execute([$bucket, intdiv(time(), RATE_WINDOW)]);
+    return (int) ($stmt->fetchColumn() ?: 0);
+}
+
+// --- Ablauf ---------------------------------------------------------------
+
+// Gepuffert: scheitert eine Seite mittendrin, ersetzt die Fehlerseite sie
+// ganz, statt an eine halbe Tabelle angehängt zu werden.
+ob_start();
+$sitzung = null;
+
+try {
+    $methode = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $aktion = is_string($_POST['aktion'] ?? null) ? $_POST['aktion'] : '';
+    $sitzung = bi_sitzung();
+
+    // --- ohne Sitzung: nur die Anmeldung ---------------------------------
+    if ($sitzung === null) {
+        $weiter = bi_sichere_query((string) ($_SERVER['QUERY_STRING'] ?? ''));
+
+        if ($methode === 'POST' && $aktion === 'anmelden') {
+            $weiter = bi_sichere_query(is_string($_POST['weiter'] ?? null) ? $_POST['weiter'] : '');
+            $email = is_string($_POST['email'] ?? null) ? $_POST['email'] : '';
+            $passwort = is_string($_POST['passwort'] ?? null) ? $_POST['passwort'] : '';
+            // Zwei Sperren: pro IP und pro Konto. Die zweite hält gezieltes
+            // Raten auf ein Konto auch über wechselnde Adressen auf.
+            $proIp = 'intern:' . bi_client_ip();
+            $proKonto = 'intern-konto:' . hash('sha256', mb_strtolower(trim($email)));
+
+            if (bi_fehlversuche($proIp) >= RATE_MAX_IP || bi_fehlversuche($proKonto) >= RATE_MAX_IP) {
+                http_response_code(429);
+                bi_seite_login('Zu viele Fehlversuche. Bitte in einer Stunde erneut.', $weiter, $email);
+                exit;
+            }
+
+            $konto = bi_zugang_pruefen($email, $passwort);
+            if ($konto === null) {
+                bh_bump($proIp);
+                bh_bump($proKonto);
+                http_response_code(403);
+                bi_seite_login('E-Mail oder Passwort stimmt nicht.', $weiter, $email);
+                exit;
+            }
+
+            bi_sitzung_starten($konto);
+            bi_weiter($weiter);
+        }
+
+        if ($methode === 'POST') {
+            // Abgelaufene Sitzung mitten in einer Änderung.
+            bi_seite_login('Die Sitzung ist abgelaufen. Bitte erneut anmelden; die letzte Änderung wurde nicht gespeichert.', '');
+            exit;
+        }
+
+        bi_seite_login('', $weiter);
+        exit;
+    }
+
+    $von = $sitzung['name'];
+
+    // --- Änderungen -------------------------------------------------------
+    if ($methode === 'POST') {
+        if (!bi_post_ok($sitzung)) {
+            bi_seite_fehler(400, 'Nicht gespeichert', 'Das Formular war veraltet oder kam nicht von dieser Seite. Bitte die Seite neu laden und erneut versuchen.', $sitzung);
+            exit;
+        }
+
+        $id = (int) ($_POST['id'] ?? 0);
+        $zurueck = bi_zurueck();
+
+        switch ($aktion) {
+            case 'abmelden':
+                bi_protokoll($von, 'Abgemeldet');
+                bi_abmelden($sitzung);
+                bi_weiter();
+
+            case 'status':
+                $status = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
+                $n = bi_status_setzen([$id], $status, $von);
+                bi_meldung($sitzung, $n > 0 ? 'Status gespeichert: ' . (BI_STATUS[$status] ?? '') . '.' : 'Status unverändert.');
+                bi_weiter(bi_detail_query($id, $zurueck));
+
+            case 'notiz':
+                $ok = bi_notiz($id, is_string($_POST['text'] ?? null) ? $_POST['text'] : '', $von);
+                bi_meldung($sitzung, $ok ? 'Notiz gespeichert.' : 'Leere Notiz, nichts gespeichert.');
+                bi_weiter(bi_detail_query($id, $zurueck));
+
+            case 'notiz_loeschen':
+                $ok = bi_notiz_loeschen((int) ($_POST['notiz'] ?? 0), $id, $von);
+                bi_meldung($sitzung, $ok ? 'Notiz gelöscht.' : 'Notiz nicht gefunden.');
+                bi_weiter(bi_detail_query($id, $zurueck));
+
+            case 'loeschen':
+                if (($_POST['bestaetigt'] ?? '') !== '1') {
+                    bi_meldung($sitzung, 'Nicht gelöscht: bitte «Ja, endgültig löschen» anhaken.');
+                    bi_weiter(bi_detail_query($id, $zurueck));
+                }
+                $ok = bi_loeschen($id, $von);
+                bi_meldung($sitzung, $ok ? 'Anmeldung Nr. ' . $id . ' gelöscht.' : 'Anmeldung nicht gefunden.');
+                bi_weiter($zurueck);
+
+            case 'mehrere_status':
+            case 'mehrere_adressen':
+            case 'mehrere_csv':
+                $auswahl = bi_markierte();
+                if ($auswahl === []) {
+                    bi_meldung($sitzung, 'Keine Anmeldung markiert.');
+                    bi_weiter($zurueck);
+                }
+                if ($aktion === 'mehrere_csv') {
+                    bi_protokoll($von, 'Export', '', count($auswahl) . ' markierte');
+                    bi_csv_senden($auswahl, 'interessenten-auswahl');
+                }
+                if ($aktion === 'mehrere_adressen') {
+                    bi_seite_adressen($sitzung, $auswahl, $zurueck, bi_spam_anzahl());
+                    exit;
+                }
+                $status = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
+                $n = bi_status_setzen(array_column($auswahl, 'id'), $status, $von);
+                bi_meldung($sitzung, bi_zahl($n, 'Anmeldung', 'Anmeldungen') . ' auf «' . (BI_STATUS[$status] ?? '') . '» gesetzt.');
+                bi_weiter($zurueck);
+
+            case 'erfassen':
+                $ergebnis = bi_erfassen($_POST, $von);
+                if (!$ergebnis['ok']) {
+                    http_response_code(422);
+                    bi_seite_erfassen($sitzung, $_POST, $ergebnis['fields'], bi_spam_anzahl());
+                    exit;
+                }
+                bi_meldung($sitzung, $ergebnis['neu'] ? 'Auf die Liste genommen.' : 'Die Adresse war schon auf der Liste; Angaben ersetzt.');
+                bi_weiter('id=' . $ergebnis['id']);
+
+            case 'spam_uebernehmen':
+                $neueId = bi_spam_uebernehmen((int) ($_POST['spam'] ?? 0), $von);
+                if ($neueId > 0) {
+                    bi_meldung($sitzung, 'Aus der Spamabwehr übernommen.');
+                    bi_weiter('id=' . $neueId);
+                }
+                bi_meldung($sitzung, 'Nicht übernommen: Eintrag fehlt oder ohne gültige E-Mail-Adresse.');
+                bi_weiter('seite=aussortiert');
+
+            case 'spam_loeschen':
+                $ok = bi_spam_loeschen((int) ($_POST['spam'] ?? 0), $von);
+                bi_meldung($sitzung, $ok ? 'Aussortierte Anmeldung gelöscht.' : 'Eintrag nicht gefunden.');
+                bi_weiter('seite=aussortiert');
+
+            case 'konto_anlegen':
+                $name = is_string($_POST['name'] ?? null) ? $_POST['name'] : '';
+                $email = is_string($_POST['email'] ?? null) ? $_POST['email'] : '';
+                $ergebnis = bi_benutzer_anlegen($name, $email, $von);
+                if (!$ergebnis['ok']) {
+                    http_response_code(422);
+                    bi_seite_konten($sitzung, bi_benutzer(), bi_spam_anzahl(), '', [], $ergebnis['fehler'], ['name' => $name, 'email' => $email]);
+                    exit;
+                }
+                bi_seite_konten($sitzung, bi_benutzer(), bi_spam_anzahl(), 'Konto angelegt.', [
+                    'name' => trim($name), 'email' => mb_strtolower(trim($email)), 'passwort' => $ergebnis['passwort'],
+                ]);
+                exit;
+
+            case 'konto_zuruecksetzen':
+                $neu = bi_benutzer_zuruecksetzen((int) ($_POST['konto'] ?? 0), $von);
+                if ($neu === null) {
+                    bi_meldung($sitzung, 'Konto nicht gefunden.');
+                    bi_weiter('seite=konten');
+                }
+                if ((int) ($_POST['konto'] ?? 0) === $sitzung['benutzer_id']) {
+                    // Das eigene Passwort zurückgesetzt: die Sitzung ist damit zu.
+                    bi_cookie('', time() - 3600);
+                }
+                bi_seite_konten($sitzung, bi_benutzer(), bi_spam_anzahl(), 'Neues Passwort erzeugt; bestehende Sitzungen des Kontos sind beendet.', $neu);
+                exit;
+
+            case 'konto_loeschen':
+                $ok = bi_benutzer_loeschen((int) ($_POST['konto'] ?? 0), $sitzung);
+                bi_meldung($sitzung, $ok ? 'Konto gelöscht.' : 'Nicht gelöscht. Das eigene Konto lässt sich hier nicht löschen.');
+                bi_weiter('seite=konten');
+
+            case 'passwort_aendern':
+                $fehler = bi_passwort_aendern(
+                    $sitzung,
+                    is_string($_POST['alt'] ?? null) ? $_POST['alt'] : '',
+                    is_string($_POST['neu'] ?? null) ? $_POST['neu'] : '',
+                    is_string($_POST['neu2'] ?? null) ? $_POST['neu2'] : '',
+                );
+                if ($fehler !== null) {
+                    http_response_code(422);
+                    bi_seite_konten($sitzung, bi_benutzer(), bi_spam_anzahl(), '', [], '', [], $fehler);
+                    exit;
+                }
+                bi_meldung($sitzung, 'Passwort geändert.');
+                bi_weiter('seite=konten');
+
+            default:
+                bi_seite_fehler(400, 'Unbekannte Aktion', 'Diese Aktion gibt es nicht.', $sitzung);
+                exit;
+        }
+    }
+
+    // --- Seiten -----------------------------------------------------------
+    $meldung = bi_meldung_abholen($sitzung);
+    $seite = is_string($_GET['seite'] ?? null) ? $_GET['seite'] : '';
+    $id = (int) ($_GET['id'] ?? 0);
+
+    if ($id > 0) {
+        $a = bi_anmeldung($id);
+        if ($a === null) {
+            bi_seite_fehler(404, 'Anmeldung nicht gefunden', 'Diese Anmeldung gibt es nicht mehr. Vielleicht wurde sie gelöscht.', $sitzung);
+            exit;
+        }
+        $zurueck = '';
+        if (is_string($_GET['z'] ?? null)) {
+            parse_str($_GET['z'], $z);
+            $zurueck = bi_filter_query(bi_filter($z));
+        }
+        bi_seite_anmeldung($sitzung, $a, bi_verlauf($a['hash']), $zurueck, bi_spam_anzahl(), $meldung);
+        exit;
+    }
+
+    switch ($seite) {
+        case 'csv':
+            $treffer = bi_filtern(bi_anmeldungen(), bi_filter($_GET));
+            bi_protokoll($von, 'Export', '', bi_zahl(count($treffer), 'Anmeldung', 'Anmeldungen'));
+            bi_csv_senden($treffer, 'interessenten');
+
+        case 'erfassen':
+            bi_seite_erfassen($sitzung, [], [], bi_spam_anzahl());
+            exit;
+
+        case 'auswertung':
+            bi_seite_auswertung($sitzung, bi_kennzahlen(bi_anmeldungen()), bi_spam_anzahl());
+            exit;
+
+        case 'aussortiert':
+            bi_seite_aussortiert($sitzung, bi_spam(), $meldung);
+            exit;
+
+        case 'konten':
+            bi_seite_konten($sitzung, bi_benutzer(), bi_spam_anzahl(), $meldung);
+            exit;
+
+        case 'protokoll':
+            bi_seite_protokoll($sitzung, bi_protokoll_liste(), bi_spam_anzahl());
+            exit;
+
+        default:
+            $alle = bi_anmeldungen();
+            $f = bi_filter($_GET);
+            bi_seite_liste($sitzung, $alle, bi_filtern($alle, $f), $f, bi_kennzahlen($alle), bi_spam_anzahl(), $meldung);
+            exit;
+    }
+} catch (BhConfigError $fehler) {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    bh_log('Intern: Konfiguration unbrauchbar: ' . $fehler->getMessage());
+    bi_seite_fehler(500, 'Konfiguration', 'Der Server findet seine Konfiguration oder sein Datenverzeichnis nicht (' . $fehler->hinweis . ').', null);
+} catch (Throwable $fehler) {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    bh_log('Intern: ' . $fehler->getMessage() . ' in ' . $fehler->getFile() . ':' . $fehler->getLine());
+    bi_seite_fehler(500, 'Serverfehler', 'Das hat nicht funktioniert. Die Ursache steht im Fehlerprotokoll des Servers.', null);
+}

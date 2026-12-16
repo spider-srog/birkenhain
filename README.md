@@ -24,6 +24,7 @@ npm run dev
 | `npm run check` | `astro check` — Typen und Templates |
 | `npm run check:php` | PHP-Syntax des Endpoints |
 | `npm run test:endpoint` | 19 Endpoint-Tests gegen PHPs Server |
+| `npm run test:intern` | Tests des internen Bereichs `/intern/` |
 | `npm run check:data` | Lücken in den Datenfiles auflisten |
 | `npm run fonts` | Schriften selbst hosten |
 | `npm run format` | Prettier |
@@ -123,7 +124,10 @@ Leaflet keine Marker-PNGs nachlädt.
 ## Formular und Endpoint
 
 `public/api/anmeldung.php` nimmt an, `public/api/liste.php` gibt die Liste
-aus, gemeinsame Logik in `public/api/lib/`. Astro kopiert `public/`
+aus, gemeinsame Logik in `public/api/lib/`. Bearbeitet werden die
+Anmeldungen unter `/intern/` (`public/intern/index.php`, Logik in
+`public/api/lib/intern.php`): Status, Notizen, Filter, Export, Auswertung,
+Konten — siehe [`docs/DEPLOY.md`](docs/DEPLOY.md#interner-bereich-httpsbirkenhainchintern). Astro kopiert `public/`
 unverändert nach `dist/`, die Dateien landen also direkt im Webroot. Kein
 Composer, keine Extensions ausser `pdo_sqlite`.
 
