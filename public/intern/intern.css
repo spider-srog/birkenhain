@@ -1,0 +1,1167 @@
+/*
+ * Interner Bereich — im Auftritt der Real North AG.
+ *
+ * Drei Farben: Marineblau setzt, Graubraun trägt, Hellgrau öffnet. Keine
+ * vierte, auch nicht für Fehler oder Status — dort Blau- und Graustufen
+ * plus Text. Rechte Winkel, Haarlinien, keine Schatten, keine Verläufe.
+ * Barlow Condensed für Titel, Zahlen und Rubriken, Barlow für alles
+ * Gelesene; beide liegen in schrift/ (SIL Open Font License).
+ */
+
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('schrift/barlow-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('schrift/barlow-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('schrift/barlow-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('schrift/barlow-condensed-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('schrift/barlow-condensed-latin-600-normal.woff2') format('woff2');
+}
+
+:root {
+  --marine: #0e2841;
+  --blau-2: #2c4a66;
+  --blau-3: #5a7691;
+  --blau-4: #a8b8c6;
+  --blau-5: #d6dde4;
+  --grau: #3c3a38;
+  --grau-2: #57534e;
+  --grau-3: #6e6a66;
+  --grau-4: #dad8d5;
+  --hellgrau: #ebebeb;
+  --papier: #f5f5f5;
+  --weiss: #ffffff;
+
+  --linie: 1px solid var(--grau-4);
+  --text: 'Barlow', Aptos, Calibri, Arial, sans-serif;
+  --titel: 'Barlow Condensed', 'Barlow', Aptos, Calibri, Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--papier);
+  color: var(--grau);
+  font: 400 15px/1.5 var(--text);
+}
+
+a {
+  color: var(--marine);
+  text-decoration: underline;
+  text-decoration-color: var(--blau-4);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--marine);
+  outline-offset: 2px;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Kopf ------------------------------------------------------------- */
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  padding: 1.25rem clamp(1rem, 3vw, 2.5rem);
+  background: var(--weiss);
+  border-bottom: var(--linie);
+}
+
+.kopf__marke {
+  display: block;
+  line-height: 0;
+}
+
+.kopf__marke img {
+  width: 150px;
+  height: auto;
+}
+
+.kopf__projekt {
+  font: 500 12px/1 var(--titel);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+  padding-left: 1.5rem;
+  border-left: var(--linie);
+}
+
+.kopf__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-right: auto;
+}
+
+.kopf__nav a {
+  font: 500 15px/1 var(--titel);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grau);
+  text-decoration: none;
+  padding: 0.5rem 0;
+  border-bottom: 2px solid transparent;
+}
+
+.kopf__nav a:hover {
+  color: var(--marine);
+}
+
+.kopf__nav a[aria-current='page'] {
+  color: var(--marine);
+  border-bottom-color: var(--marine);
+}
+
+.kopf__konto {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 14px;
+  color: var(--grau-3);
+}
+
+/* --- Inhalt ----------------------------------------------------------- */
+
+.inhalt {
+  flex: 1;
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2.5rem) 3rem;
+}
+
+.fuss {
+  padding: 1rem clamp(1rem, 3vw, 2.5rem);
+  border-top: var(--linie);
+  font-size: 12px;
+  color: var(--grau-3);
+  background: var(--weiss);
+}
+
+.rubrik {
+  margin: 0 0 0.5rem;
+  font: 500 12px/1.3 var(--titel);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--marine);
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font: 600 36px/1.05 var(--titel);
+  color: var(--marine);
+}
+
+.titelzeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.titelzeile h1 {
+  margin: 0;
+}
+
+.leise {
+  color: var(--grau-3);
+}
+
+p.leise,
+.schmal {
+  max-width: 46rem;
+}
+
+.leer {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--grau-3);
+  background: var(--weiss);
+  border: var(--linie);
+}
+
+.hinweis {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--blau-5);
+  border-left: 3px solid var(--marine);
+  color: var(--grau);
+}
+
+.fehler {
+  display: block;
+  margin: 0.5rem 0 1rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--marine);
+  color: var(--marine);
+  font-weight: 600;
+}
+
+.brotkrumen {
+  margin: 0 0 1rem;
+  font-size: 14px;
+}
+
+.marke {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.3rem;
+  font: 500 11px/1.5 var(--titel);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+  border: var(--linie);
+  vertical-align: 1px;
+}
+
+/* Registermarken an den Ecken gerahmter Objekte. */
+.rm {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+}
+
+.rm::before,
+.rm::after {
+  content: '';
+  position: absolute;
+  background: var(--grau-3);
+}
+
+.rm::before {
+  left: 5px;
+  top: 0;
+  width: 1px;
+  height: 11px;
+}
+
+.rm::after {
+  left: 0;
+  top: 5px;
+  width: 11px;
+  height: 1px;
+}
+
+.rm--ol { left: -6px; top: -6px; }
+.rm--or { right: -6px; top: -6px; }
+.rm--ul { left: -6px; bottom: -6px; }
+.rm--ur { right: -6px; bottom: -6px; }
+
+/* --- Knöpfe und Felder ------------------------------------------------ */
+
+.knopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0.5rem 1.25rem;
+  font: 500 15px/1 var(--titel);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--weiss);
+  background: var(--marine);
+  border: 1px solid var(--marine);
+  border-radius: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.knopf:hover {
+  background: var(--blau-2);
+  border-color: var(--blau-2);
+}
+
+.knopf--leise {
+  color: var(--marine);
+  background: var(--weiss);
+  border-color: var(--blau-4);
+}
+
+.knopf--leise:hover {
+  color: var(--marine);
+  background: var(--blau-5);
+  border-color: var(--marine);
+}
+
+.knopf--klein {
+  min-height: 2rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 13px;
+}
+
+.knopf--gefahr {
+  color: var(--weiss);
+  background: var(--grau);
+  border-color: var(--grau);
+}
+
+.knopf--gefahr:hover {
+  background: var(--grau-2);
+  border-color: var(--grau-2);
+}
+
+.textknopf {
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--grau-3);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.textknopf:hover {
+  color: var(--marine);
+}
+
+.formular {
+  margin: 0;
+}
+
+.feld {
+  margin: 0 0 1rem;
+}
+
+.feld label,
+.feld .label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font: 500 12px/1.2 var(--titel);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+}
+
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='search'],
+input[type='tel'],
+input:not([type]),
+select,
+textarea {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  font: inherit;
+  color: var(--grau);
+  background: var(--weiss);
+  border: 1px solid var(--grau-4);
+  border-radius: 0;
+}
+
+select {
+  padding-right: 2rem;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--grau-3) 50%),
+    linear-gradient(135deg, var(--grau-3) 50%, transparent 50%);
+  background-position:
+    calc(100% - 15px) 52%,
+    calc(100% - 10px) 52%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--blau-4);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--marine);
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--marine);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--marine);
+}
+
+.wahl {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.6rem;
+  cursor: pointer;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* --- Kennzahlen ------------------------------------------------------- */
+
+.kennzahlen {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 2rem;
+  background: var(--weiss);
+  border: var(--linie);
+}
+
+.kennzahl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.25rem 1.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.kennzahl + .kennzahl {
+  border-left: var(--linie);
+}
+
+.kennzahl:hover {
+  background: var(--hellgrau);
+}
+
+.kennzahl__wert {
+  font: 600 44px/1 var(--titel);
+  color: var(--marine);
+  font-variant-numeric: tabular-nums;
+}
+
+.kennzahl__text {
+  font: 500 12px/1.2 var(--titel);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+}
+
+/* --- Filter ----------------------------------------------------------- */
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.filter .feld {
+  margin: 0;
+}
+
+.feld--suche {
+  flex: 2 1 13rem;
+  min-width: 0;
+}
+
+.feld--filter {
+  flex: 1 1 7.5rem;
+  min-width: 0;
+}
+
+.filter__knoepfe {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.zaehler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 0 0.75rem;
+  font-size: 14px;
+  color: var(--grau-3);
+}
+
+.zaehler__export {
+  font-size: 14px;
+}
+
+/* --- Tabelle ---------------------------------------------------------- */
+
+.tabellenrahmen {
+  overflow-x: auto;
+  background: var(--weiss);
+  border: var(--linie);
+}
+
+.tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabelle th,
+.tabelle td {
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--linie);
+}
+
+.tabelle thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+  font: 500 12px/1.2 var(--titel);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--weiss);
+  background: var(--marine);
+  border-bottom: 0;
+}
+
+.tabelle thead th a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tabelle thead th a:hover {
+  text-decoration: underline;
+}
+
+.tabelle tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tabelle tbody tr[data-href] {
+  cursor: pointer;
+}
+
+.tabelle tbody tr:hover {
+  background: var(--papier);
+}
+
+.tabelle tbody tr.ist-neu .person a {
+  font-weight: 600;
+}
+
+.tabelle .zahl {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tabelle .zeit,
+.tabelle .nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabelle .person {
+  white-space: nowrap;
+}
+
+.tabelle .wuensche {
+  min-width: 12rem;
+  color: var(--grau-2);
+}
+
+.tabelle .gruende {
+  min-width: 14rem;
+}
+
+.tabelle .bemerkung-kurz {
+  min-width: 14rem;
+  color: var(--grau-2);
+}
+
+.spalte-wahl {
+  width: 2.5rem;
+}
+
+.tabelle td.spalte-wahl {
+  padding-top: 0.75rem;
+}
+
+.tabelle th.spalte-wahl {
+  vertical-align: middle;
+}
+
+.tabelle .aktionen {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  white-space: nowrap;
+}
+
+.tabelle .aktionen form {
+  margin: 0;
+}
+
+/* Status: Blau- und Graustufen, immer mit Wort — nie die Farbe allein. */
+.status {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  font: 500 12px/1.4 var(--titel);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.status--neu { color: var(--weiss); background: var(--marine); }
+.status--kontaktiert { color: var(--grau); background: var(--blau-5); }
+.status--vorgemerkt { color: var(--grau); background: var(--blau-4); }
+.status--bewerbung { color: var(--weiss); background: var(--blau-3); }
+.status--mietvertrag { color: var(--weiss); background: var(--blau-2); }
+.status--abgesagt { color: var(--grau-2); background: var(--hellgrau); }
+
+.titelzeile .status {
+  font-size: 14px;
+  padding: 0.35rem 0.75rem;
+}
+
+.massen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--weiss);
+  border: var(--linie);
+  border-top: 0;
+}
+
+.massen__titel {
+  font: 500 12px/1.2 var(--titel);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+}
+
+.massen select {
+  width: auto;
+  min-width: 11rem;
+}
+
+.blaettern {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 1rem;
+}
+
+.blaettern a,
+.blaettern span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  background: var(--weiss);
+  border: var(--linie);
+}
+
+.blaettern span {
+  color: var(--weiss);
+  background: var(--marine);
+  border-color: var(--marine);
+}
+
+/* --- Einzelansicht ---------------------------------------------------- */
+
+.zweispaltig {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.zweispaltig--gleich {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 1.5rem;
+}
+
+.block {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--weiss);
+  border: var(--linie);
+}
+
+.block--flaeche {
+  background: var(--hellgrau);
+  border-color: var(--hellgrau);
+}
+
+.block--gefahr {
+  border-style: dashed;
+}
+
+.block--gefahr form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.block--gefahr .wahl {
+  margin: 0;
+}
+
+.angaben {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: 0;
+  margin: 0;
+}
+
+.angaben dt,
+.angaben dd {
+  margin: 0;
+  padding: 0.5rem 0;
+  border-top: var(--linie);
+}
+
+.angaben dt:first-of-type,
+.angaben dt:first-of-type + dd {
+  border-top: 0;
+}
+
+.angaben dt {
+  color: var(--grau-3);
+}
+
+.bemerkung {
+  margin: 0;
+  white-space: normal;
+  max-width: 60ch;
+}
+
+.statuswahl fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.verlauf {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.verlauf__eintrag {
+  padding: 0.75rem 0;
+  border-top: var(--linie);
+}
+
+.verlauf__eintrag:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.verlauf__kopf {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.25rem;
+  font-size: 13px;
+  color: var(--grau-3);
+}
+
+.verlauf__kopf form {
+  margin: 0;
+}
+
+.verlauf__text {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--papier);
+  border-left: 3px solid var(--blau-4);
+}
+
+.verlauf__aktion {
+  margin: 0;
+  font-size: 14px;
+  color: var(--grau-2);
+}
+
+/* --- Erfassen --------------------------------------------------------- */
+
+.erfassen {
+  max-width: 56rem;
+}
+
+.erfassen .raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0 1.25rem;
+}
+
+.wahlreihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  padding-top: 0.35rem;
+}
+
+.feld .wahl {
+  display: flex;
+  margin: 0;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--grau);
+}
+
+.feld--breit {
+  grid-column: 1 / -1;
+}
+
+.feld .fehler {
+  margin: 0.35rem 0 0;
+  font-size: 14px;
+}
+
+/* --- Adressen, neues Passwort ---------------------------------------- */
+
+.adressen {
+  max-width: 60rem;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+}
+
+.neues-passwort {
+  position: relative;
+  margin: 0 0 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--weiss);
+  border: 1px solid var(--marine);
+}
+
+.passwort {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.passwort code {
+  font-size: 26px;
+  letter-spacing: 0.06em;
+  color: var(--marine);
+  user-select: all;
+}
+
+/* --- Auswertung ------------------------------------------------------- */
+
+.diagramme {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr));
+  gap: 1.5rem;
+}
+
+.diagramm {
+  padding: 1.25rem 1.5rem;
+  background: var(--weiss);
+  border: var(--linie);
+}
+
+.diagramm--breit {
+  margin-bottom: 1.5rem;
+}
+
+.balken {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.balken th,
+.balken td {
+  padding: 0.3rem 0;
+  vertical-align: middle;
+}
+
+.balken th {
+  width: 11rem;
+  padding-right: 1rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.balken .zahl {
+  width: 3.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.balken__spur {
+  height: 1.25rem;
+}
+
+.balken__wert {
+  display: block;
+  height: 0.9rem;
+  min-width: 1px;
+  background: var(--marine);
+}
+
+.balken--offen th,
+.balken--offen .zahl {
+  color: var(--grau-3);
+}
+
+.balken--offen .balken__wert {
+  background: var(--grau-4);
+}
+
+.saeulen {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.saeulen__flaeche td {
+  padding: 0 4px;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--grau-3);
+}
+
+/* Platz über der höchsten Säule für ihre Zahl. */
+.saeulen__spalte {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 11rem;
+  padding-top: 1.4rem;
+}
+
+.saeulen__wert {
+  position: relative;
+  display: block;
+  width: 60%;
+  max-width: 2.75rem;
+  min-height: 1px;
+  background: var(--marine);
+}
+
+.saeulen__zahl {
+  position: absolute;
+  left: -1rem;
+  right: -1rem;
+  bottom: 100%;
+  padding-bottom: 0.25rem;
+  font: 600 14px/1 var(--titel);
+  text-align: center;
+  color: var(--marine);
+  font-variant-numeric: tabular-nums;
+}
+
+.saeulen__achse th {
+  padding-top: 0.4rem;
+  font: 500 12px/1.3 var(--titel);
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--grau-2);
+}
+
+/* --- Anmeldeseite ----------------------------------------------------- */
+
+body.login {
+  position: relative;
+  overflow-x: hidden;
+}
+
+body.login .inhalt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tor {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 24rem;
+  margin: 6vh 0;
+  padding: 2.25rem 2.25rem 1.75rem;
+  background: var(--weiss);
+  border: var(--linie);
+}
+
+.tor__marke {
+  display: block;
+  width: 160px;
+  height: auto;
+  margin-bottom: 2.5rem;
+}
+
+.tor .knopf {
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
+.tor .leise {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Der Eisbär: angeschnitten, blass, hinter dem Inhalt, einmal. */
+.baer {
+  position: absolute;
+  right: -14vw;
+  bottom: -9vw;
+  width: min(70vw, 1100px);
+  opacity: 0.1;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.baer img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* --- Schmale Bildschirme ---------------------------------------------- */
+
+@media (max-width: 960px) {
+  .zweispaltig,
+  .zweispaltig--gleich {
+    grid-template-columns: 1fr;
+  }
+
+  .kennzahlen {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .kennzahl:nth-child(n + 3 of .kennzahl) {
+    border-top: var(--linie);
+  }
+
+  .kennzahl:nth-child(3 of .kennzahl) {
+    border-left: 0;
+  }
+
+  .diagramme {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .kopf__projekt {
+    display: none;
+  }
+
+  .angaben {
+    grid-template-columns: 1fr;
+  }
+
+  .angaben dd {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .balken th {
+    width: 8rem;
+  }
+}
+
+@media print {
+  .kopf__nav,
+  .kopf__konto,
+  .filter,
+  .massen,
+  .blaettern,
+  .spalte-wahl,
+  .block--gefahr,
+  .statuswahl,
+  .fuss {
+    display: none;
+  }
+
+  body {
+    background: var(--weiss);
+  }
+}

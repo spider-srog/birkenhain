@@ -1,0 +1,7 @@
+# Interner Bereich: index.php statt index.html, nicht in Suchmaschinen. Die Kopfzeilen setzt index.php selbst; diese
+# Datei hilft nur dort, wo Apache antwortet.
+DirectoryIndex index.php
+
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive"
+</IfModule>

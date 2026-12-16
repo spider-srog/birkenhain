@@ -15,8 +15,9 @@
     "check:browser": "node scripts/browser-check.mjs",
     "fonts": "node scripts/fetch-fonts.mjs",
     "format": "prettier --write .",
-    "check:php": "find public/api -name \"*.php\" -print0 | xargs -0 -n1 php -l",
+    "check:php": "find public/api public/intern -name \"*.php\" -print0 | xargs -0 -n1 php -l",
     "test:endpoint": "./scripts/test-endpoint.sh",
+    "test:intern": "./scripts/test-intern.sh",
     "check:csp": "node scripts/check-csp.mjs",
     "check:live-headers": "bash scripts/check-live-headers.sh"
   },
