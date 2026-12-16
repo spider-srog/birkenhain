@@ -94,8 +94,11 @@ check "unbekannte E-Mail: 403" \
 check "Hauptzugang leitet weiter, wohin man wollte" \
   "$(c -o /dev/null -w '%{http_code} %{redirect_url}' -d aktion=anmelden -d passwort=test-passwort -d 'weiter=status=neu' "$BASE/intern/")" \
   "303 $BASE/intern/?status=neu"
-check "Cookie nur für /intern/, HttpOnly" \
-  "$(grep -c 'HttpOnly_127.0.0.1.*/intern/.*bh_intern' "$JAR")" "1"
+# Am Set-Cookie-Header, nicht an der Cookie-Dose: neuere curl-Versionen
+# schreiben den Pfad dort ohne Schrägstrich am Ende.
+check "Cookie nur für /intern/, HttpOnly, SameSite" \
+  "$(n -D- -o /dev/null -d aktion=anmelden -d passwort=test-passwort "$BASE/intern/" \
+    | grep -i '^set-cookie: bh_intern=' | grep -ci 'path=/intern/; httponly; samesite=lax')" "1"
 check "fremde Weiterleitung wird verworfen" \
   "$(curl -s --noproxy '*' -o /dev/null -w '%{redirect_url}' -d aktion=anmelden -d passwort=test-passwort -d 'weiter=//evil.example' "$BASE/intern/")" \
   "$BASE/intern/"
