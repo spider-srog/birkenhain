@@ -290,7 +290,8 @@ seiner E-Mail-Adressen in der Interessentenliste steht; stimmt nur der Name
 überein, steht «Name gleich» — dann bitte prüfen.
 
 **Befristete Verträge** sind in der Liste markiert; gefüllt, wenn sie vor
-dem voraussichtlichen Abbruch (`BU_ABBRUCH`, 31.12.2029) auslaufen.
+dem voraussichtlichen Abbruch auslaufen. Den Termin stellt man oben auf der
+Seite «Umzug» ein (Standard 31.12.2030, `BU_ABBRUCH_STANDARD`).
 
 **Tests.** `npm run test:intern`, läuft in der CI.
 

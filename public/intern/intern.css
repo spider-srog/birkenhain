@@ -1269,6 +1269,28 @@ body.login .inhalt {
   margin-top: 0.35rem;
 }
 
+.abbruch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: -0.5rem 0 1.5rem;
+  font-size: 14px;
+}
+
+.abbruch label {
+  font: 500 12px/1.2 var(--titel);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+}
+
+.abbruch input {
+  width: 8.5rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.5rem;
+}
+
 /* --- Schmale Bildschirme ---------------------------------------------- */
 
 @media (max-width: 960px) {
