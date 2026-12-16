@@ -1038,7 +1038,17 @@ function bi_passwort_aendern(array $sitzung, string $alt, string $neu, string $w
 
 function bi_protokoll_liste(int $anzahl = 300): array
 {
-    $stmt = bi_db()->prepare('SELECT p.zeit, p.benutzer, p.aktion, p.detail, s.rowid AS id, s.payload
+    // Haushalte der Umzugsplanung tragen «haushalt:<id>» statt eines Hashes.
+    $namen = [];
+    try {
+        foreach (bi_db()->query('SELECT id, mieter FROM bi_haushalte') as $h) {
+            $namen[(int) $h['id']] = (string) $h['mieter'];
+        }
+    } catch (PDOException) {
+        // Tabelle noch nicht angelegt.
+    }
+
+    $stmt = bi_db()->prepare('SELECT p.zeit, p.benutzer, p.aktion, p.detail, p.email_hash, s.rowid AS id, s.payload
         FROM bi_protokoll p
         LEFT JOIN signups s ON p.email_hash <> \'\' AND s.email_hash = p.email_hash
         ORDER BY p.id DESC LIMIT ?');
@@ -1048,13 +1058,15 @@ function bi_protokoll_liste(int $anzahl = 300): array
     $zeilen = [];
     foreach ($stmt as $z) {
         $r = json_decode((string) ($z['payload'] ?? ''), true);
+        $haushalt = str_starts_with((string) $z['email_hash'], 'haushalt:') ? (int) substr((string) $z['email_hash'], 9) : 0;
         $zeilen[] = [
             'zeit' => (int) $z['zeit'],
             'benutzer' => (string) $z['benutzer'],
             'aktion' => (string) $z['aktion'],
             'detail' => (string) $z['detail'],
             'id' => (int) ($z['id'] ?? 0),
-            'person' => is_array($r) ? trim(($r['firstName'] ?? '') . ' ' . ($r['lastName'] ?? '')) : '',
+            'haushalt' => isset($namen[$haushalt]) ? $haushalt : 0,
+            'person' => is_array($r) ? trim(($r['firstName'] ?? '') . ' ' . ($r['lastName'] ?? '')) : ($namen[$haushalt] ?? ''),
         ];
     }
     return $zeilen;

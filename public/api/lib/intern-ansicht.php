@@ -77,6 +77,7 @@ function bi_kopf(string $titel, ?array $sitzung = null, string $aktiv = '', int 
     <?php
     $punkte = [
         'liste' => ['./', 'Interessenten'],
+        'umzug' => ['?seite=umzug', 'Umzug'],
         'erfassen' => ['?seite=erfassen', 'Erfassen'],
         'auswertung' => ['?seite=auswertung', 'Auswertung'],
         'aussortiert' => ['?seite=aussortiert', 'Aussortiert' . ($aussortiert > 0 ? ' (' . $aussortiert . ')' : '')],
@@ -175,7 +176,7 @@ function bi_auswahl(string $name, string $wert, array $optionen, string $leer, s
     return $html . '</select></p>';
 }
 
-function bi_seite_liste(array $sitzung, array $alle, array $treffer, array $f, array $kz, int $aussortiert, string $meldung): void
+function bi_seite_liste(array $sitzung, array $alle, array $treffer, array $f, array $kz, int $aussortiert, string $meldung, array $mieter = []): void
 {
     bi_kopf('Interessenten', $sitzung, 'liste', $aussortiert);
 
@@ -292,7 +293,7 @@ function bi_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
             <tr data-href="<?= bi_e($href) ?>"<?= $a['status'] === 'neu' ? ' class="ist-neu"' : '' ?>>
               <td class="spalte-wahl"><input type="checkbox" name="ids[]" value="<?= bi_e($a['id']) ?>" aria-label="<?= bi_e($a['vorname'] . ' ' . $a['name']) ?> markieren"></td>
               <td class="zeit"><?= bi_e(bi_datum($a['eingang_ts'])) ?></td>
-              <td class="person"><a href="<?= bi_e($href) ?>"><?= bi_e(trim($a['name'] . ' ' . $a['vorname'])) ?></a><?= $a['quelle'] === 'manuell' ? ' <span class="marke" title="von Hand erfasst">Hand</span>' : '' ?><?= $a['sprache'] === 'en' ? ' <span class="marke" title="Formular auf Englisch">EN</span>' : '' ?></td>
+              <td class="person"><a href="<?= bi_e($href) ?>"><?= bi_e(trim($a['name'] . ' ' . $a['vorname'])) ?></a><?= $a['quelle'] === 'manuell' ? ' <span class="marke" title="von Hand erfasst">Hand</span>' : '' ?><?= $a['sprache'] === 'en' ? ' <span class="marke" title="Formular auf Englisch">EN</span>' : '' ?><?= isset($mieter[$a['id']]) ? ' <a class="marke marke--link" href="?haushalt=' . bi_e($mieter[$a['id']]['id']) . '" title="Wohnt heute in einem der Abbruchhäuser">Mieter</a>' : '' ?></td>
               <td><a href="mailto:<?= bi_e($a['email']) ?>"><?= bi_e($a['email']) ?></a></td>
               <td class="nowrap"><?= $a['telefon'] !== '' ? '<a href="tel:' . bi_e(preg_replace('/[^\d+]/', '', $a['telefon'])) . '">' . bi_e($a['telefon']) . '</a>' : '' ?></td>
               <td class="zahl"><?= bi_e($a['zimmer']) ?></td>
@@ -339,7 +340,7 @@ function bi_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
 
 // --- Einzelne Anmeldung ---------------------------------------------------
 
-function bi_seite_anmeldung(array $sitzung, array $a, array $verlauf, string $zurueck, int $aussortiert, string $meldung): void
+function bi_seite_anmeldung(array $sitzung, array $a, array $verlauf, string $zurueck, int $aussortiert, string $meldung, ?array $haushalt = null): void
 {
     bi_kopf(trim($a['vorname'] . ' ' . $a['name']), $sitzung, 'liste', $aussortiert);
     $zurueckHref = $zurueck !== '' ? '?' . $zurueck : './';
@@ -356,6 +357,11 @@ function bi_seite_anmeldung(array $sitzung, array $a, array $verlauf, string $zu
   </div>
 
   <?php bi_hinweis($meldung); ?>
+
+  <?php if ($haushalt !== null) : ?>
+    <p class="hinweis">Wohnt heute an der <?= bi_e($haushalt['adresse']) ?>, <?= bi_e($haushalt['geschoss']) ?> — einem der Abbruchhäuser<?= $haushalt['treffer'] === 'name' ? ' (erkannt am Namen, bitte prüfen)' : '' ?>.
+      <a href="?haushalt=<?= bi_e($haushalt['id']) ?>">Zur Umzugsplanung</a></p>
+  <?php endif; ?>
 
   <div class="zweispaltig">
     <div>
@@ -875,7 +881,7 @@ function bi_seite_protokoll(array $sitzung, array $zeilen, int $aussortiert): vo
             <th scope="col">Zeit</th>
             <th scope="col">Wer</th>
             <th scope="col">Was</th>
-            <th scope="col">Anmeldung</th>
+            <th scope="col">Betrifft</th>
             <th scope="col">Detail</th>
           </tr>
         </thead>
@@ -885,7 +891,7 @@ function bi_seite_protokoll(array $sitzung, array $zeilen, int $aussortiert): vo
               <td class="zeit"><?= bi_e(bi_zeitpunkt($z['zeit'])) ?></td>
               <td><?= bi_e($z['benutzer']) ?></td>
               <td><?= bi_e($z['aktion']) ?></td>
-              <td><?= $z['id'] > 0 ? '<a href="?id=' . bi_e($z['id']) . '">' . bi_e($z['person'] !== '' ? $z['person'] : 'Nr. ' . $z['id']) . '</a>' : '' ?></td>
+              <td><?php if ($z['id'] > 0) : ?><a href="?id=<?= bi_e($z['id']) ?>"><?= bi_e($z['person'] !== '' ? $z['person'] : 'Nr. ' . $z['id']) ?></a><?php elseif (($z['haushalt'] ?? 0) > 0) : ?><a href="?haushalt=<?= bi_e($z['haushalt']) ?>"><?= bi_e($z['person'] !== '' ? $z['person'] : 'Haushalt') ?></a><?php endif; ?></td>
               <td><?= bi_e($z['detail']) ?></td>
             </tr>
           <?php endforeach; ?>
