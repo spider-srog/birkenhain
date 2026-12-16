@@ -125,7 +125,7 @@ class BhConfigError extends RuntimeException
  */
 const CONFIG_DEFAULTS = [
     'opt_in_secret' => '',
-    'list_password_hash' => '$2y$12$KQIMmWQVplsvwtem6HUmAOqRYKGXeY0/Fe2zb1Mg8wcEI/P3DIrZW',
+    'list_password_hash' => '$2y$12$NyFLj6DdvZEF6Uv.EP.VeeKGuGv/U6Z7IBOBGcDomPRKtbtE7FJj.',
     'mail_from' => 'Im Birkenhain <noreply@birkenhain.ch>',
     'mail_notify_to' => 'birkenhain@realnorth.ch',
     'mail_transport' => 'mail',
