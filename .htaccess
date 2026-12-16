@@ -2,7 +2,8 @@
 # Astro kopiert public/ unverändert nach dist/ — diese Datei landet also
 # im Webroot.
 
-DirectoryIndex index.html
+# index.php für /intern/ — steht dort auch in der eigenen .htaccess.
+DirectoryIndex index.html index.php
 
 # --- Fehlerseiten ---------------------------------------------------------
 ErrorDocument 404 /404.html

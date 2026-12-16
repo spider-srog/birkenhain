@@ -810,8 +810,11 @@ function bh_spam_rows(): array
     return $rows;
 }
 
-/** Interne Benachrichtigung, sobald eine Anmeldung eingegangen ist. */
-function bh_notify_mail(array $record): array
+/**
+ * Interne Benachrichtigung, sobald eine Anmeldung eingegangen ist. Mit der
+ * Nummer steht ein Link auf die Anmeldung unter /intern/ darin.
+ */
+function bh_notify_mail(array $record, int $id = 0): array
 {
     $lines = [];
     foreach ($record as $key => $value) {
@@ -825,6 +828,7 @@ function bh_notify_mail(array $record): array
         'subject' => 'Neue Anmeldung — Im Birkenhain',
         'body' => implode("\n", array_merge(
             ['Eine neue Anmeldung ist eingegangen und steht in der Liste.', ''],
+            $id > 0 ? ['Öffnen: ' . bh_origin() . '/intern/?id=' . $id, ''] : [],
             $lines,
         )),
     ];

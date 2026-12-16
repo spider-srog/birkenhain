@@ -18,6 +18,7 @@ declare(strict_types=1);
 define('BIRKENHAIN_ENTRY', true);
 
 require __DIR__ . '/lib/birkenhain.php';
+require __DIR__ . '/lib/intern.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST', true, 405);
@@ -59,9 +60,15 @@ try {
 
     // Bekannte Adressen aktualisieren statt verdoppeln. Die Antwort
     // verrät nicht, dass die Adresse schon bekannt ist.
-    bh_db()->prepare('INSERT INTO signups (email_hash, payload, confirmed_at) VALUES (?, ?, 0)
-        ON CONFLICT(email_hash) DO UPDATE SET payload = excluded.payload')
-        ->execute([$emailHash, json_encode($record, JSON_UNESCAPED_UNICODE)]);
+    $ablage = bi_ablegen($record);
+
+    // Erster Eintrag im Verlauf der Anmeldung unter /intern/. Scheitert
+    // er, steht die Anmeldung trotzdem — er ist Beiwerk.
+    try {
+        bi_protokoll('Website', $ablage['neu'] ? 'Anmeldung eingegangen' : 'Formular erneut abgeschickt', $ablage['hash']);
+    } catch (Throwable $error) {
+        bh_log('Protokoll nicht schreibbar: ' . $error->getMessage());
+    }
 
     if (!bh_write_list()) {
         bh_log('Liste nicht schreibbar, Anmeldung nur in der Datenbank: ' . $emailHash);
@@ -73,7 +80,7 @@ try {
     // jetzt bh_spam().
     $notifyTo = bh_config()['mail_notify_to'] ?? '';
     if (is_string($notifyTo) && $notifyTo !== '') {
-        $meldung = bh_notify_mail($record);
+        $meldung = bh_notify_mail($record, $ablage['id']);
         if (!bh_mail($notifyTo, $meldung['subject'], $meldung['body'])) {
             bh_log('Benachrichtigung fehlgeschlagen für ' . $emailHash);
         }

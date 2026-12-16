@@ -263,6 +263,7 @@ header('Content-Type: text/html; charset=utf-8');
   </div>
 
   <div class="fuss">
+    <a href="/intern/">Zur Interessentenliste mit Status, Notizen und Auswertung</a>
     <form method="post" action="">
       <input type="hidden" name="passwort" value="<?= e($passwort) ?>">
       <input type="hidden" name="format" value="csv">
