@@ -8,7 +8,8 @@
  * doppelt abschickt. Ausnahmen sind die beiden Antworten, die ein frisch
  * erzeugtes Passwort zeigen: das soll nirgends zwischengespeichert werden.
  *
- * Logik in `api/lib/intern.php`, Ausgabe in `api/lib/intern-ansicht.php`.
+ * Logik in `api/lib/intern.php` und `api/lib/umzug.php`, Ausgabe in
+ * `api/lib/intern-ansicht.php` und `api/lib/umzug-ansicht.php`.
  */
 
 declare(strict_types=1);
@@ -18,6 +19,8 @@ define('BI_WEB', __DIR__);
 
 require __DIR__ . '/../api/lib/intern.php';
 require __DIR__ . '/../api/lib/intern-ansicht.php';
+require __DIR__ . '/../api/lib/umzug.php';
+require __DIR__ . '/../api/lib/umzug-ansicht.php';
 
 header('X-Robots-Tag: noindex, nofollow, noarchive');
 header('Cache-Control: no-store, max-age=0');
@@ -266,6 +269,69 @@ try {
                 bi_meldung($sitzung, 'Passwort geändert.');
                 bi_weiter('seite=konten');
 
+            // --- Umzugsplanung ---
+            case 'haushalt_speichern':
+                $hid = (int) ($_POST['haushalt'] ?? 0);
+                $fehler = bu_haushalt_speichern($hid, $_POST, $von);
+                if (isset($fehler['_'])) {
+                    bi_seite_fehler(404, 'Haushalt nicht gefunden', $fehler['_'], $sitzung);
+                    exit;
+                }
+                if ($fehler !== []) {
+                    http_response_code(422);
+                    $h = bu_haushalt($hid);
+                    bu_seite_haushalt($sitzung, $h, bu_zielwohnungen(), bi_verlauf(bu_schluessel($hid)),
+                        bu_website_treffer([$h])[$hid] ?? null, $zurueck, bi_spam_anzahl(), '', $fehler, $_POST);
+                    exit;
+                }
+                bi_meldung($sitzung, 'Gespeichert.');
+                bi_weiter('haushalt=' . $hid . ($zurueck !== '' ? '&z=' . rawurlencode($zurueck) : ''));
+
+            case 'haushalt_notiz':
+                $hid = (int) ($_POST['haushalt'] ?? 0);
+                $ok = bu_notiz($hid, is_string($_POST['text'] ?? null) ? $_POST['text'] : '', $von);
+                bi_meldung($sitzung, $ok ? 'Notiz gespeichert.' : 'Leere Notiz, nichts gespeichert.');
+                bi_weiter('haushalt=' . $hid . ($zurueck !== '' ? '&z=' . rawurlencode($zurueck) : ''));
+
+            case 'haushalt_notiz_loeschen':
+                $hid = (int) ($_POST['haushalt'] ?? 0);
+                $ok = bu_notiz_loeschen((int) ($_POST['notiz'] ?? 0), $hid, $von);
+                bi_meldung($sitzung, $ok ? 'Notiz gelöscht.' : 'Notiz nicht gefunden.');
+                bi_weiter('haushalt=' . $hid . ($zurueck !== '' ? '&z=' . rawurlencode($zurueck) : ''));
+
+            case 'haushalt_loeschen':
+                $hid = (int) ($_POST['haushalt'] ?? 0);
+                if (($_POST['bestaetigt'] ?? '') !== '1') {
+                    bi_meldung($sitzung, 'Nicht entfernt: bitte «Ja, entfernen» anhaken.');
+                    bi_weiter('haushalt=' . $hid);
+                }
+                $ok = bu_haushalt_loeschen($hid, $von);
+                bi_meldung($sitzung, $ok ? 'Haushalt aus der Planung entfernt.' : 'Haushalt nicht gefunden.');
+                bi_weiter($zurueck !== '' ? $zurueck : 'seite=umzug');
+
+            case 'umzug_import':
+                $json = '';
+                $datei = $_FILES['datei'] ?? null;
+                if (is_array($datei) && ($datei['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && is_uploaded_file((string) $datei['tmp_name'])) {
+                    $json = (string) file_get_contents((string) $datei['tmp_name']);
+                } elseif (is_string($_POST['daten'] ?? null)) {
+                    $json = $_POST['daten'];
+                }
+                $json = preg_replace('/^\xEF\xBB\xBF/', '', trim($json)) ?? '';
+                if ($json === '') {
+                    http_response_code(422);
+                    bu_seite_import($sitzung, bu_importe(), bi_spam_anzahl(), '', 'Keine Datei und kein Inhalt.');
+                    exit;
+                }
+                $ergebnis = bu_import($json, $von);
+                if (!$ergebnis['ok']) {
+                    http_response_code(422);
+                    bu_seite_import($sitzung, bu_importe(), bi_spam_anzahl(), '', $ergebnis['fehler']);
+                    exit;
+                }
+                bi_meldung($sitzung, "Eingelesen: {$ergebnis['neu']} Haushalte neu, {$ergebnis['aktualisiert']} nachgeführt, {$ergebnis['wohnungen']} Zielwohnungen.");
+                bi_weiter('seite=umzug');
+
             default:
                 bi_seite_fehler(400, 'Unbekannte Aktion', 'Diese Aktion gibt es nicht.', $sitzung);
                 exit;
@@ -276,6 +342,23 @@ try {
     $meldung = bi_meldung_abholen($sitzung);
     $seite = is_string($_GET['seite'] ?? null) ? $_GET['seite'] : '';
     $id = (int) ($_GET['id'] ?? 0);
+
+    $haushaltId = (int) ($_GET['haushalt'] ?? 0);
+    if ($haushaltId > 0) {
+        $h = bu_haushalt($haushaltId);
+        if ($h === null) {
+            bi_seite_fehler(404, 'Haushalt nicht gefunden', 'Diesen Haushalt gibt es in der Planung nicht mehr.', $sitzung);
+            exit;
+        }
+        $zurueck = '';
+        if (is_string($_GET['z'] ?? null)) {
+            parse_str($_GET['z'], $z);
+            $zurueck = bu_filter_query(bu_filter($z));
+        }
+        bu_seite_haushalt($sitzung, $h, bu_zielwohnungen(), bi_verlauf(bu_schluessel($haushaltId)),
+            bu_website_treffer([$h])[$haushaltId] ?? null, $zurueck, bi_spam_anzahl(), $meldung);
+        exit;
+    }
 
     if ($id > 0) {
         $a = bi_anmeldung($id);
@@ -288,7 +371,7 @@ try {
             parse_str($_GET['z'], $z);
             $zurueck = bi_filter_query(bi_filter($z));
         }
-        bi_seite_anmeldung($sitzung, $a, bi_verlauf($a['hash']), $zurueck, bi_spam_anzahl(), $meldung);
+        bi_seite_anmeldung($sitzung, $a, bi_verlauf($a['hash']), $zurueck, bi_spam_anzahl(), $meldung, bu_anmeldung_zu_haushalt()[$a['id']] ?? null);
         exit;
     }
 
@@ -300,6 +383,35 @@ try {
 
         case 'erfassen':
             bi_seite_erfassen($sitzung, [], [], bi_spam_anzahl());
+            exit;
+
+        case 'umzug':
+        case 'umzug-csv':
+            $alle = bu_haushalte();
+            $website = bu_website_treffer($alle);
+            $f = bu_filter($_GET);
+            $treffer = bu_filtern($alle, $f, $website);
+            if ($seite === 'umzug-csv') {
+                bi_protokoll($von, 'Export Umzugsplanung', '', bi_zahl(count($treffer), 'Haushalt', 'Haushalte'));
+                header('Content-Type: text/csv; charset=utf-8');
+                header('Content-Disposition: attachment; filename="umzugsplanung-' . date('Y-m-d') . '.csv"');
+                echo bu_csv($treffer, $website);
+                exit;
+            }
+            bu_seite_liste($sitzung, $alle, $treffer, $f, bu_kennzahlen($alle, $website), $website, bi_spam_anzahl(), $meldung);
+            exit;
+
+        case 'zielwohnungen':
+            $zf = [
+                'liegenschaft' => is_string($_GET['liegenschaft'] ?? null) ? $_GET['liegenschaft'] : '',
+                'zimmer' => is_string($_GET['zimmer'] ?? null) ? $_GET['zimmer'] : '',
+                'frei' => in_array($_GET['frei'] ?? '', ['vorher', 'frei', 'zugeteilt'], true) ? $_GET['frei'] : '',
+            ];
+            bu_seite_zielwohnungen($sitzung, bu_zielwohnungen(), $zf, bi_spam_anzahl());
+            exit;
+
+        case 'umzug-import':
+            bu_seite_import($sitzung, bu_importe(), bi_spam_anzahl(), $meldung);
             exit;
 
         case 'auswertung':
@@ -321,7 +433,7 @@ try {
         default:
             $alle = bi_anmeldungen();
             $f = bi_filter($_GET);
-            bi_seite_liste($sitzung, $alle, bi_filtern($alle, $f), $f, bi_kennzahlen($alle), bi_spam_anzahl(), $meldung);
+            bi_seite_liste($sitzung, $alle, bi_filtern($alle, $f), $f, bi_kennzahlen($alle), bi_spam_anzahl(), $meldung, bu_anmeldung_zu_haushalt());
             exit;
     }
 } catch (BhConfigError $fehler) {
