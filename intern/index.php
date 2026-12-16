@@ -334,7 +334,9 @@ try {
                     bu_seite_import($sitzung, bu_importe(), bi_spam_anzahl(), '', $ergebnis['fehler']);
                     exit;
                 }
-                bi_meldung($sitzung, "Eingelesen: {$ergebnis['neu']} Haushalte neu, {$ergebnis['aktualisiert']} nachgeführt, {$ergebnis['wohnungen']} Zielwohnungen.");
+                bi_meldung($sitzung, "Eingelesen: {$ergebnis['neu']} Haushalte neu, {$ergebnis['aktualisiert']} nachgeführt, {$ergebnis['wohnungen']} Zielwohnungen."
+                    . ($ergebnis['entfernt'] > 0 ? " {$ergebnis['entfernt']} Zielwohnungen entfernt." : '')
+                    . ($ergebnis['behalten'] !== [] ? ' Nicht entfernt, weil einem Haushalt zugeteilt: ' . implode(', ', $ergebnis['behalten']) . '.' : ''));
                 bi_weiter('seite=umzug');
 
             default:
