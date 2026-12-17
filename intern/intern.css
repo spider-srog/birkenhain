@@ -1293,6 +1293,39 @@ body.login .inhalt {
 
 /* --- Schmale Bildschirme ---------------------------------------------- */
 
+/* --- Baumeister ------------------------------------------------------ */
+
+.status--b-angeschrieben { color: var(--grau-2); background: var(--hellgrau); }
+.status--b-interesse { color: var(--weiss); background: var(--marine); }
+.status--b-unterlagen { color: var(--grau); background: var(--blau-4); }
+.status--b-offerte { color: var(--weiss); background: var(--blau-2); }
+.status--b-abgesagt { color: var(--grau-3); background: var(--hellgrau); }
+
+.tabelle--baumeister .code {
+  font: 500 14px/1.3 var(--titel);
+  letter-spacing: 0.12em;
+}
+
+.anschrift {
+  margin: 0 0 0.75rem;
+}
+
+.rubrik--abschnitt {
+  margin-top: 2.5rem;
+}
+
+.zuordnen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0 0 0.25rem;
+}
+
+.zuordnen select {
+  min-width: 12rem;
+}
+
 @media (max-width: 960px) {
   .zweispaltig,
   .zweispaltig--gleich {

@@ -78,6 +78,7 @@ function bi_kopf(string $titel, ?array $sitzung = null, string $aktiv = '', int 
     $punkte = [
         'liste' => ['./', 'Interessenten'],
         'umzug' => ['?seite=umzug', 'Umzug'],
+        'baumeister' => ['?seite=baumeister', 'Baumeister'],
         'erfassen' => ['?seite=erfassen', 'Erfassen'],
         'auswertung' => ['?seite=auswertung', 'Auswertung'],
         'aussortiert' => ['?seite=aussortiert', 'Aussortiert' . ($aussortiert > 0 ? ' (' . $aussortiert . ')' : '')],

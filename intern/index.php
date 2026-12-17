@@ -8,8 +8,8 @@
  * doppelt abschickt. Ausnahmen sind die beiden Antworten, die ein frisch
  * erzeugtes Passwort zeigen: das soll nirgends zwischengespeichert werden.
  *
- * Logik in `api/lib/intern.php` und `api/lib/umzug.php`, Ausgabe in
- * `api/lib/intern-ansicht.php` und `api/lib/umzug-ansicht.php`.
+ * Logik in `api/lib/intern.php`, `api/lib/umzug.php` und
+ * `api/lib/baumeister.php`, Ausgabe in den gleichnamigen `-ansicht.php`.
  */
 
 declare(strict_types=1);
@@ -21,6 +21,8 @@ require __DIR__ . '/../api/lib/intern.php';
 require __DIR__ . '/../api/lib/intern-ansicht.php';
 require __DIR__ . '/../api/lib/umzug.php';
 require __DIR__ . '/../api/lib/umzug-ansicht.php';
+require __DIR__ . '/../api/lib/baumeister.php';
+require __DIR__ . '/../api/lib/baumeister-ansicht.php';
 
 header('X-Robots-Tag: noindex, nofollow, noarchive');
 header('Cache-Control: no-store, max-age=0');
@@ -339,6 +341,59 @@ try {
                     . ($ergebnis['behalten'] !== [] ? ' Nicht entfernt, weil einem Haushalt zugeteilt: ' . implode(', ', $ergebnis['behalten']) . '.' : ''));
                 bi_weiter('seite=umzug');
 
+            // --- Baumeister ---
+            case 'baumeister_status':
+                $bid = (int) ($_POST['baumeister'] ?? 0);
+                $status = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
+                $ok = bb_status_setzen($bid, $status, $von);
+                bi_meldung($sitzung, $ok ? 'Status gespeichert: ' . BB_STATUS[$status] . '.' : 'Status unverändert.');
+                bi_weiter('baumeister=' . $bid . ($zurueck !== '' ? '&z=' . rawurlencode($zurueck) : ''));
+
+            case 'baumeister_notiz':
+                $bid = (int) ($_POST['baumeister'] ?? 0);
+                $ok = bb_notiz($bid, is_string($_POST['text'] ?? null) ? $_POST['text'] : '', $von);
+                bi_meldung($sitzung, $ok ? 'Notiz gespeichert.' : 'Leere Notiz, nichts gespeichert.');
+                bi_weiter('baumeister=' . $bid . ($zurueck !== '' ? '&z=' . rawurlencode($zurueck) : ''));
+
+            case 'baumeister_notiz_loeschen':
+                $bid = (int) ($_POST['baumeister'] ?? 0);
+                $ok = bb_notiz_loeschen((int) ($_POST['notiz'] ?? 0), $bid, $von);
+                bi_meldung($sitzung, $ok ? 'Notiz gelöscht.' : 'Notiz nicht gefunden.');
+                bi_weiter('baumeister=' . $bid . ($zurueck !== '' ? '&z=' . rawurlencode($zurueck) : ''));
+
+            case 'baumeister_zuordnen':
+                $ok = bb_meldung_zuordnen((int) ($_POST['meldung'] ?? 0), (int) ($_POST['firma'] ?? 0), $von);
+                bi_meldung($sitzung, $ok ? 'Meldung zugeordnet.' : 'Nicht zugeordnet: Meldung oder Firma nicht gefunden.');
+                bi_weiter('seite=baumeister');
+
+            case 'baumeister_meldung_loeschen':
+                $ok = bb_meldung_loeschen((int) ($_POST['meldung'] ?? 0), $von);
+                bi_meldung($sitzung, $ok ? 'Meldung gelöscht.' : 'Meldung nicht gefunden.');
+                bi_weiter('seite=baumeister');
+
+            case 'baumeister_import':
+                $csv = '';
+                $datei = $_FILES['datei'] ?? null;
+                if (is_array($datei) && ($datei['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && is_uploaded_file((string) $datei['tmp_name'])) {
+                    $csv = (string) file_get_contents((string) $datei['tmp_name']);
+                } elseif (is_string($_POST['daten'] ?? null)) {
+                    $csv = $_POST['daten'];
+                }
+                if (trim($csv) === '') {
+                    http_response_code(422);
+                    bb_seite_import($sitzung, bi_spam_anzahl(), '', 'Keine Datei und kein Inhalt.');
+                    exit;
+                }
+                $ergebnis = bb_import($csv, $von);
+                if (!$ergebnis['ok']) {
+                    http_response_code(422);
+                    bb_seite_import($sitzung, bi_spam_anzahl(), '', $ergebnis['fehler']);
+                    exit;
+                }
+                bi_meldung($sitzung, "Eingelesen: {$ergebnis['neu']} Firmen neu, {$ergebnis['aktualisiert']} nachgeführt."
+                    . ($ergebnis['uebersprungen'] !== [] ? ' Übersprungen (ohne gültigen Code oder Firma): ' . implode(', ', $ergebnis['uebersprungen']) . '.' : ''));
+                bi_weiter('seite=baumeister');
+
             default:
                 bi_seite_fehler(400, 'Unbekannte Aktion', 'Diese Aktion gibt es nicht.', $sitzung);
                 exit;
@@ -364,6 +419,22 @@ try {
         }
         bu_seite_haushalt($sitzung, $h, bu_zielwohnungen(), bi_verlauf(bu_schluessel($haushaltId)),
             bu_website_treffer([$h])[$haushaltId] ?? null, $zurueck, bi_spam_anzahl(), $meldung);
+        exit;
+    }
+
+    $baumeisterId = (int) ($_GET['baumeister'] ?? 0);
+    if ($baumeisterId > 0) {
+        $x = bb_firma($baumeisterId);
+        if ($x === null) {
+            bi_seite_fehler(404, 'Firma nicht gefunden', 'Diese Firma steht nicht auf der Baumeister-Liste.', $sitzung);
+            exit;
+        }
+        $zurueck = '';
+        if (is_string($_GET['z'] ?? null)) {
+            parse_str($_GET['z'], $z);
+            $zurueck = bb_filter_query(bb_filter($z));
+        }
+        bb_seite_firma($sitzung, $x, bb_meldungen()[$x['id']] ?? [], bi_verlauf(bb_schluessel($x['id'])), $zurueck, bi_spam_anzahl(), $meldung);
         exit;
     }
 
@@ -419,6 +490,26 @@ try {
 
         case 'umzug-import':
             bu_seite_import($sitzung, bu_importe(), bi_spam_anzahl(), $meldung);
+            exit;
+
+        case 'baumeister':
+        case 'baumeister-csv':
+            $alle = bb_firmen();
+            $meldungen = bb_meldungen();
+            $f = bb_filter($_GET);
+            $treffer = bb_filtern($alle, $f, $meldungen);
+            if ($seite === 'baumeister-csv') {
+                bi_protokoll($von, 'Export Baumeister', '', bi_zahl(count($treffer), 'Firma', 'Firmen'));
+                header('Content-Type: text/csv; charset=utf-8');
+                header('Content-Disposition: attachment; filename="baumeister-' . date('Y-m-d') . '.csv"');
+                echo bb_csv($treffer, $meldungen);
+                exit;
+            }
+            bb_seite_liste($sitzung, $alle, $treffer, $f, bb_kennzahlen($alle, $meldungen), $meldungen, bi_spam_anzahl(), $meldung);
+            exit;
+
+        case 'baumeister-import':
+            bb_seite_import($sitzung, bi_spam_anzahl(), $meldung);
             exit;
 
         case 'auswertung':
