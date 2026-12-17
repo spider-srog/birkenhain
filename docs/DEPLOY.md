@@ -301,9 +301,10 @@ Für die Ausschreibung der Baumeisterarbeiten (Februar 2027). Jede
 angeschriebene Firma bekommt im Brief einen QR-Code mit eigenem Code:
 `https://birkenhain.ch/baumeister/?c=<Code>`. Die Seite zählt den Aufruf,
 nennt die Firma und nimmt die Interessensmeldung entgegen (Firma,
-Ansprechperson, Funktion, E-Mail, Telefon, Bemerkung). Wer die Adresse von
-Hand eintippt, trägt den Code im Formular ein — ohne Code landet die
-Meldung unter «Meldungen ohne Code» und wird von Hand zugeordnet.
+Ansprechperson, Funktion, E-Mail, Telefon, Bemerkung). Der erste Scan
+einer Firma geht als Mail an `mail_notify_to`. Eingetippt wird der Code
+nie: wer die Adresse von Hand eingibt, landet unter «Meldungen ohne Code»
+und wird im Bereich zugeordnet.
 
 | Seite | Was |
 | --- | --- |
@@ -314,8 +315,7 @@ Meldung unter «Meldungen ohne Code» und wird von Hand zugeordnet.
 **Daten.** Die Firmenliste mit den Codes kommt **nie ins Repository**; sie
 gelangt nur über «Baumeister → Import» auf den Server. Ein erneuter Import
 führt die Stammdaten nach und lässt Status, Aufrufe, Meldungen und Notizen
-stehen. Codes: sechs Zeichen aus `ACDEFGHJKLMNPQRTUVWXY34679` — ohne 0/O,
-1/I und die übrigen Verwechsler, weil sie auch abgetippt werden.
+stehen. Codes: sechs Zeichen aus `ACDEFGHJKLMNPQRTUVWXY34679`.
 
 **Was gezählt wird.** Pro Firma Anzahl, erster und letzter Aufruf — keine
 IP-Adresse, kein Gerät, kein Cookie. Vorschau-Abrufer von Messengern und

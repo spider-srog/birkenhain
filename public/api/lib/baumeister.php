@@ -6,8 +6,9 @@
  *
  * Jede angeschriebene Firma hat einen eigenen Code. Der QR-Code im Brief
  * führt auf `/baumeister/?c=<Code>`; die Seite zählt den Aufruf und nimmt
- * die Interessensmeldung entgegen. Wer die Adresse von Hand eintippt, kann
- * den Code im Formular nachtragen.
+ * die Interessensmeldung entgegen. Der Code steht nur im QR-Code; niemand
+ * muss ihn eintippen. Wer die Adresse von Hand eingibt, meldet sich ohne
+ * Zuordnung und wird im Bereich einer Firma zugewiesen.
  *
  * Die Liste der Firmen kommt nie ins Repository. Sie gelangt nur über den
  * Import im internen Bereich auf den Server — wie die Umzugsplanung.
@@ -168,14 +169,37 @@ function bb_link(string $code): string
 
 // --- Öffentliche Seite ------------------------------------------------------
 
-/** Zählt einen Aufruf über den QR-Code. Keine IP, kein Cookie — nur Anzahl und Zeitpunkt. */
-function bb_aufruf(array $firma): void
+/**
+ * Zählt einen Aufruf über den QR-Code. Keine IP, kein Cookie — nur Anzahl
+ * und Zeitpunkt. Gibt true zurück, wenn es der erste Aufruf dieser Firma war.
+ */
+function bb_aufruf(array $firma): bool
 {
     $jetzt = time();
-    bb_db()->prepare('UPDATE bi_bm_firmen SET aufrufe = aufrufe + 1,
+    $stmt = bb_db()->prepare('UPDATE bi_bm_firmen SET aufrufe = aufrufe + 1,
         erster_aufruf = CASE WHEN erster_aufruf = 0 THEN ? ELSE erster_aufruf END,
-        letzter_aufruf = ? WHERE id = ?')
-        ->execute([$jetzt, $jetzt, $firma['id']]);
+        letzter_aufruf = ? WHERE id = ? AND erster_aufruf = 0');
+    $stmt->execute([$jetzt, $jetzt, $firma['id']]);
+    if ($stmt->rowCount() > 0) {
+        bb_protokoll('Website', 'QR-Code erstmals geöffnet', bb_schluessel($firma['id']));
+        return true;
+    }
+    bb_db()->prepare('UPDATE bi_bm_firmen SET aufrufe = aufrufe + 1, letzter_aufruf = ? WHERE id = ?')
+        ->execute([$jetzt, $firma['id']]);
+    return false;
+}
+
+/** Interne Meldung beim ersten Scan einer Firma. */
+function bb_scan_mail(array $firma): array
+{
+    return [
+        'subject' => 'QR-Code geöffnet — ' . $firma['firma'],
+        'body' => implode("\n", [
+            $firma['firma'] . ', ' . trim($firma['plz'] . ' ' . $firma['ort']) . ' hat den QR-Code aus dem Schreiben zur Ausschreibung der Baumeisterarbeiten geöffnet (Code ' . $firma['code'] . ').',
+            '',
+            'Öffnen: ' . bh_origin() . '/intern/?baumeister=' . $firma['id'],
+        ]),
+    ];
 }
 
 /**
@@ -204,10 +228,6 @@ function bb_validieren(array $post): array
     }
     if ($value['email'] === '' || filter_var($value['email'], FILTER_VALIDATE_EMAIL) === false) {
         $fields['email'] = 'Bitte eine gültige E-Mail-Adresse angeben.';
-    }
-    $roh = is_string($post['code'] ?? null) ? trim($post['code']) : '';
-    if ($roh !== '' && $value['code'] === '') {
-        $fields['code'] = 'Diesen Code gibt es nicht. Er steht unter dem QR-Code im Schreiben, sechs Zeichen.';
     }
     foreach (['firma' => 'Firma', 'ansprechperson' => 'Ansprechperson', 'funktion' => 'Funktion', 'telefon' => 'Telefon'] as $feld => $titel) {
         if (preg_match('~https?://|www\.|\[url~i', $value[$feld]) === 1) {

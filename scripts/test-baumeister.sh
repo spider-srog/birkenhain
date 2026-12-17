@@ -64,7 +64,7 @@ echo "Baumeister"
 check "Seite antwortet ohne Code" "$(n -o /dev/null -w '%{http_code}' "$BASE/baumeister/")" "200"
 check "nicht für Suchmaschinen" \
   "$(n -D- -o /dev/null "$BASE/baumeister/" | grep -ci 'x-robots-tag: noindex')" "1"
-check "ohne Code ein Feld für den Code" "$(n "$BASE/baumeister/" | grep -c 'name="code" type="text"')" "1"
+check "ohne QR-Code kein Feld für einen Code" "$(n "$BASE/baumeister/" | grep -c 'name="code"' || true)" "0"
 
 # --- Import -------------------------------------------------------------
 
@@ -87,6 +87,8 @@ check "Import ohne Kopfzeile code/firma: 422" \
 check "QR-Code: Firma genannt" "$(n "$BASE/baumeister/?c=KC4ATM" | grep -c 'Schreiben an <strong>Muster Bau AG</strong> vom 17. Dezember 2026')" "1"
 check "Code mit Leerzeichen und klein" "$(n "$BASE/baumeister/?c=kc4%20atm" | grep -c 'Muster Bau AG</strong>')" "1"
 check "zwei Aufrufe gezählt" "$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")" "2"
+check "erster Scan meldet sich intern, der zweite nicht" "$(grep -c 'Subject: QR-Code geöffnet — Muster Bau AG' "$DATA/mail.log" || true)" "1"
+check "erster Scan im Verlauf" "$(db "SELECT COUNT(*) FROM bi_protokoll WHERE aktion='QR-Code erstmals geöffnet'")" "1"
 curl -s --noproxy '*' -A 'WhatsApp/2.23' -o /dev/null "$BASE/baumeister/?c=KC4ATM"
 curl -s --noproxy '*' -o /dev/null "$BASE/baumeister/?c=KC4ATM"
 check "Vorschau-Abrufer zählen nicht" "$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")" "2"
@@ -109,14 +111,15 @@ VORHER="$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")"
 n -o /dev/null "$BASE/baumeister/?c=KC4ATM&gesendet=1"
 check "Dankesseite zählt nicht als Aufruf" "$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")" "$VORHER"
 check "Dankesseite" "$(n "$BASE/baumeister/?c=KC4ATM&gesendet=1" | grep -c 'Danke für Ihre Meldung')" "1"
-check "Benachrichtigung mit Link auf die Firma" "$(grep -c 'Öffnen: .*/intern/?baumeister=' "$DATA/mail.log" || true)" "1"
-check "unbekannter Code: 422" \
-  "$(n -o /dev/null -w '%{http_code}' -d code=QQQQQQ -d firma=X -d ansprechperson=Y -d email=y@x.example "$BASE/baumeister/")" "422"
+check "Benachrichtigung zur Meldung, zugeordnet" "$(grep -c 'Zugeordnet über den Code KC4ATM' "$DATA/mail.log" || true)" "1"
+check "Mails verlinken die Firma" "$(grep -c 'Öffnen: .*/intern/?baumeister=' "$DATA/mail.log" || true)" "2"
+check "unbekannter Code: angenommen, ohne Zuordnung" \
+  "$(n -o /dev/null -w '%{http_code}' -d code=QQQQQQ -d firma=X -d ansprechperson=Y -d email=y@x.example "$BASE/baumeister/"; db 'SELECT COUNT(*) FROM bi_bm_meldungen WHERE firma_id IS NULL')" "3031"
 check "Meldung ohne Code" \
   "$(n -o /dev/null -w '%{http_code}' -d 'firma=Beispiel Hochbau' -d 'ansprechperson=Hans Beispiel' -d email=hans@beispiel.example "$BASE/baumeister/")" "303"
-check "ohne Zuordnung abgelegt" "$(db 'SELECT COUNT(*) FROM bi_bm_meldungen WHERE firma_id IS NULL')" "1"
+check "ohne Zuordnung abgelegt" "$(db 'SELECT COUNT(*) FROM bi_bm_meldungen WHERE firma_id IS NULL')" "2"
 check "Honigtopf: still verworfen" \
-  "$(n -o /dev/null -w '%{http_code}' -d website=x -d firma=Bot -d ansprechperson=Bot -d email=bot@x.example "$BASE/baumeister/"; db 'SELECT COUNT(*) FROM bi_bm_meldungen')" "3032"
+  "$(n -o /dev/null -w '%{http_code}' -d website=x -d firma=Bot -d ansprechperson=Bot -d email=bot@x.example "$BASE/baumeister/"; db 'SELECT COUNT(*) FROM bi_bm_meldungen')" "3033"
 
 # --- Interner Bereich -----------------------------------------------------
 
@@ -126,7 +129,7 @@ check "Liste zeigt die Ansprechperson" "$(c "$BASE/intern/?seite=baumeister" | g
 check "Meldung ohne Code steht unten" "$(c "$BASE/intern/?seite=baumeister" | grep -c 'mailto:hans@beispiel.example')" "1"
 
 HX="$(db "SELECT id FROM bi_bm_firmen WHERE code='HX7QRP'")"
-M="$(db 'SELECT id FROM bi_bm_meldungen WHERE firma_id IS NULL')"
+M="$(db "SELECT id FROM bi_bm_meldungen WHERE firma_id IS NULL AND email='hans@beispiel.example'")"
 T="$(csrf)"
 check "zuordnen" "$(status_of -d csrf="$T" -d aktion=baumeister_zuordnen -d meldung="$M" -d firma="$HX" "$BASE/intern/")" "303"
 check "zugeordnet, Status Interesse" "$(db "SELECT firma_id FROM bi_bm_meldungen WHERE id=$M")/$(db "SELECT status FROM bi_bm_firmen WHERE id=$HX")" "$HX/interesse"

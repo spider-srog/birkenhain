@@ -3,8 +3,9 @@
 /**
  * /baumeister/ — Ziel des QR-Codes im Schreiben an die Baumeister.
  *
- * GET mit `?c=<Code>` zählt den Aufruf bei der angeschriebenen Firma und
- * füllt das Formular mit ihrem Namen vor. POST nimmt die Interessensmeldung
+ * GET mit `?c=<Code>` aus dem QR-Code zählt den Aufruf bei der
+ * angeschriebenen Firma, meldet den ersten Scan intern und füllt das
+ * Formular mit ihrem Namen vor. Eingetippt wird der Code nie. POST nimmt die Interessensmeldung
  * an und leitet mit 303 auf dieselbe Seite zurück (Post/Redirect/Get).
  *
  * Kein Cookie, keine IP in der Datenbank, kein Skript. Logik in
@@ -95,11 +96,15 @@ function bp_seite(?array $firma, string $code, array $werte, array $fehler, stri
       <dl>
         <dt>Bauherrschaft</dt><dd>Real North AG, Baar</dd>
         <dt>Areal</dt><dd>Islerenstrasse, 8964 Rudolfstetten-Friedlisberg</dd>
-        <dt>Umfang</dt><dd>278 Mietwohnungen in den Häusern 1 bis 16, Tiefgarage mit zwei Zufahrten</dd>
-        <dt>1. Etappe</dt><dd>Häuser im nördlichen und östlichen Teil des Areals, über 150 Wohnungen</dd>
+        <dt>Wohnungen</dt><dd>insgesamt 300, davon 278 Mietwohnungen der Real North AG in den Häusern 1 bis 16</dd>
+        <dt>Geschäftsflächen</dt><dd>Bistro, Büro, Gym und weitere</dd>
+        <dt>Tiefgarage</dt><dd>340 Parkplätze, 12&#8239;400 m²</dd>
+        <dt>Bauvolumen</dt><dd>209&#8239;000 m³ gesamt</dd>
+        <dt>1. Etappe</dt><dd>157 Wohnungen im nördlichen und östlichen Teil des Areals</dd>
         <dt>2. Etappe</dt><dd>frühestens ab 2030, nach dem Rückbau der bestehenden Bauten</dd>
         <dt>Ausschreibung</dt><dd>Februar 2027</dd>
         <dt>Baubeginn</dt><dd>voraussichtlich Sommer 2027</dd>
+        <dt>Ansprechpersonen</dt><dd>Stephan Rogger, CEO<br>Christian Peterhans, Gesamtprojektleiter<br>+41 41 552 53 63 · <a href="mailto:verwaltung@realnorth.ch">verwaltung@realnorth.ch</a></dd>
       </dl>
       <p><a href="https://birkenhain.ch/">Pläne und Bilder auf birkenhain.ch</a></p>
     </section>
@@ -146,13 +151,6 @@ function bp_seite(?array $firma, string $code, array $werte, array $fehler, stri
         </p>
         <?php if ($firma !== null) : ?>
           <input type="hidden" name="code" value="<?= bp_e($firma['code']) ?>">
-        <?php else : ?>
-          <p class="feld">
-            <label for="code">Code aus dem Schreiben</label>
-            <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" value="<?= bp_e($code) ?>"<?= $aria('code') ?>>
-            <span class="hilfe">Sechs Zeichen unter dem QR-Code. Ohne Code ordnen wir Ihre Meldung von Hand zu.</span>
-            <?= $fehltext('code') ?>
-          </p>
         <?php endif; ?>
         <p class="honig" aria-hidden="true">
           <label for="website">Website</label>
@@ -195,10 +193,6 @@ try {
         $ergebnis = bb_validieren($_POST);
         $value = $ergebnis['value'];
         $firma = $value['code'] !== '' ? bb_firma_nach_code($value['code']) : null;
-        if ($ergebnis['ok'] && $value['code'] !== '' && $firma === null) {
-            $ergebnis['ok'] = false;
-            $ergebnis['fields']['code'] = 'Diesen Code kennen wir nicht. Bitte prüfen oder das Feld leer lassen.';
-        }
         if (!$ergebnis['ok']) {
             http_response_code(422);
             bp_seite($firma, $value['code'], $value, $ergebnis['fields'], 'fehler');
@@ -230,11 +224,18 @@ try {
     $firma = $code !== '' ? bb_firma_nach_code($code) : null;
     $gesendet = ($_GET['gesendet'] ?? '') === '1';
 
-    if ($firma !== null && !$gesendet && $methode === 'GET' && !bp_ist_abrufer()) {
-        bb_aufruf($firma);
+    if ($firma !== null && !$gesendet && $methode === 'GET' && !bp_ist_abrufer() && bb_aufruf($firma)) {
+        // Erster Scan dieser Firma: intern melden, wer geöffnet hat.
+        $an = bh_config()['mail_notify_to'] ?? '';
+        if (is_string($an) && $an !== '') {
+            $mail = bb_scan_mail($firma);
+            if (!bh_mail($an, $mail['subject'], $mail['body'])) {
+                bh_log('Baumeister: Scan-Meldung fehlgeschlagen für ' . $firma['code']);
+            }
+        }
     }
 
-    bp_seite($firma, $firma === null ? $code : '', $firma !== null ? ['firma' => $firma['firma']] : [], [], $gesendet ? 'gesendet' : '');
+    bp_seite($firma, '', $firma !== null ? ['firma' => $firma['firma']] : [], [], $gesendet ? 'gesendet' : '');
 } catch (Throwable $fehler) {
     bh_log('Baumeister: ' . $fehler->getMessage());
     http_response_code(500);

@@ -154,7 +154,7 @@ function bb_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
 
   <h2 class="rubrik rubrik--abschnitt" id="ohne-zuordnung">Meldungen ohne Code</h2>
   <?php if ($ohne === []) : ?>
-    <p class="leise">Keine. Wer über den QR-Code kommt, wird seiner Firma automatisch zugeordnet.</p>
+    <p class="leise">Keine. Wer über den QR-Code kommt, wird seiner Firma automatisch zugeordnet; hier landet nur, wer die Adresse von Hand eingibt.</p>
   <?php else : ?>
   <div class="tabellenrahmen">
     <table class="tabelle">
@@ -363,7 +363,7 @@ function bb_seite_import(array $sitzung, int $aussortiert, string $meldung, stri
         <li>Bei bekannten Codes führt er Name, Anschrift, Kategorie, Telefon, Web und Briefdatum nach.</li>
         <li>Status, Aufrufe, Meldungen und Notizen fasst er nie an.</li>
         <li>Wer im Import fehlt, bleibt auf der Liste.</li>
-        <li>Der Code ist sechsstellig, aus den Zeichen <code><?= bi_e(BB_CODE_ZEICHEN) ?></code>; derselbe steht im Brief unter dem QR-Code.</li>
+        <li>Der Code ist sechsstellig, aus den Zeichen <code><?= bi_e(BB_CODE_ZEICHEN) ?></code>, und steckt im QR-Code des Briefs. Eingetippt wird er nie.</li>
       </ul>
     </section>
   </div>
