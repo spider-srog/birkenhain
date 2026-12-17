@@ -514,6 +514,8 @@
     "securityBody": "The data is held on the hosting provider's web server in a file outside the publicly accessible area. Your email address is additionally stored as a check value (HMAC) so that duplicate registrations can be detected without keeping the address as a plaintext lookup key. Only the client can view the list, through a password-protected address that is not linked anywhere and is blocked for search engines.",
     "abuseHeading": "Abuse protection",
     "abuseBody": "To prevent automated mass registrations, the number of attempts per IP address and per email address is counted for at most one hour. The IP address is used only as a counter, is not linked to your registration, and is deleted once the hour has passed.",
+    "tenderHeading": "Tender for excavation and main construction works",
+    "tenderBody": "The page /baumeister/ is meant for construction companies we have invited to the tender for the excavation and main construction works. The QR code in our letter carries one code per company. When it is opened, we count how often and when the code was last used; we do not store the IP address or the device for this, and no cookie is set. What you enter in the form (company, contact person, role, email, phone, remarks) is used only for this tender and deleted once the contract has been awarded.",
     "processorsHeading": "Disclosure to third parties",
     "processorsBody": "No data is disclosed for advertising purposes and no data is sold. The hosting provider's mail server is used to send the internal notification and acts as a processor in that respect.",
     "processorsPending": "To be added: name and domicile of the hosting provider.",

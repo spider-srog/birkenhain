@@ -68,6 +68,11 @@ jobs:
       - name: Interner Bereich
         run: npm run test:intern
 
+      # /baumeister/ und sein Teil in /intern/: Import, Aufruf über den
+      # QR-Code, Meldung mit und ohne Code, Zuordnen, Status, Export.
+      - name: Baumeister
+        run: npm run test:baumeister
+
       # Prüft die zugesagten Projektfakten: 300 Mietwohnungen, 17 Baubereiche,
       # 3–8 Vollgeschosse, autofrei, keine Mietpreise, kein Vermietungsstart.
       # Bricht ab, wenn eine davon verletzt wird.
@@ -101,6 +106,9 @@ jobs:
           test -f dist/intern/index.php
           test -f dist/intern/.htaccess
           test -f dist/api/lib/intern.php
+          test -f dist/baumeister/index.php
+          test -f dist/baumeister/.htaccess
+          test -f dist/api/lib/baumeister.php
           # Die @font-face-Regel liegt in public/ und muss mitkommen.
           test -f dist/fonts/readex-pro.css
           # Die Schriftdatei selbst entscheidet, ob das Artefakt direkt
