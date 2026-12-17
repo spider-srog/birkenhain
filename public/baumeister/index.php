@@ -102,7 +102,7 @@ function bp_seite(?array $firma, string $code, array $werte, array $fehler, stri
         <dt>Bauvolumen</dt><dd>209&#8239;000 m³ gesamt</dd>
         <dt>1. Etappe</dt><dd>157 Wohnungen im nördlichen und östlichen Teil des Areals</dd>
         <dt>2. Etappe</dt><dd>frühestens ab 2030, nach dem Rückbau der bestehenden Bauten</dd>
-        <dt>Ausschreibung</dt><dd>Februar 2027</dd>
+        <dt>Ausschreibung</dt><dd>Februar 2027; Teileingaben und Arbeitsgemeinschaften berücksichtigen wir ebenfalls</dd>
         <dt>Baubeginn</dt><dd>voraussichtlich Sommer 2027</dd>
         <dt>Ansprechpersonen</dt><dd>Stephan Rogger, CEO<br>Christian Peterhans, Gesamtprojektleiter<br>+41 41 552 53 63 · <a href="mailto:verwaltung@realnorth.ch">verwaltung@realnorth.ch</a></dd>
       </dl>
