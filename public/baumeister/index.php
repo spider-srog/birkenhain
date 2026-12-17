@@ -1,0 +1,242 @@
+<?php
+
+/**
+ * /baumeister/ — Ziel des QR-Codes im Schreiben an die Baumeister.
+ *
+ * GET mit `?c=<Code>` zählt den Aufruf bei der angeschriebenen Firma und
+ * füllt das Formular mit ihrem Namen vor. POST nimmt die Interessensmeldung
+ * an und leitet mit 303 auf dieselbe Seite zurück (Post/Redirect/Get).
+ *
+ * Kein Cookie, keine IP in der Datenbank, kein Skript. Logik in
+ * `api/lib/baumeister.php`.
+ */
+
+declare(strict_types=1);
+
+define('BIRKENHAIN_ENTRY', true);
+
+require __DIR__ . '/../api/lib/baumeister.php';
+
+header('X-Robots-Tag: noindex, nofollow, noarchive');
+header('Cache-Control: no-store, max-age=0');
+header('Referrer-Policy: no-referrer');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'none'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+
+function bp_e(string|int|null $wert): string
+{
+    return htmlspecialchars((string) $wert, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/** Datei aus /baumeister/ mit Version, damit ein Deploy am Browsercache vorbeikommt. */
+function bp_asset(string $datei): string
+{
+    $pfad = __DIR__ . '/' . $datei;
+    return bp_e($datei . '?v=' . (is_file($pfad) ? (string) filemtime($pfad) : '0'));
+}
+
+/** Vorschau-Abrufer von Messengern und Suchmaschinen zählen nicht als Aufruf. */
+function bp_ist_abrufer(): bool
+{
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+    return $ua === '' || preg_match('~bot|crawl|spider|preview|facebookexternalhit|slack|whatsapp|telegram|skype|curl|wget|python|httpclient~i', $ua) === 1;
+}
+
+function bp_seite(?array $firma, string $code, array $werte, array $fehler, string $zustand): void
+{
+    $briefAm = $firma !== null && $firma['brief_am'] !== '' ? bb_datum_lang($firma['brief_am']) : '';
+    $wert = static fn (string $k): string => bp_e(is_string($werte[$k] ?? null) ? $werte[$k] : '');
+    $fehltext = static fn (string $k): string => isset($fehler[$k]) ? '<span class="fehlertext" id="f-' . bp_e($k) . '">' . bp_e($fehler[$k]) . '</span>' : '';
+    $aria = static fn (string $k): string => isset($fehler[$k]) ? ' aria-invalid="true" aria-describedby="f-' . bp_e($k) . '"' : '';
+    header('Content-Type: text/html; charset=utf-8');
+    ?>
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ausschreibung Baumeisterarbeiten · Im Birkenhain</title>
+<link rel="stylesheet" href="<?= bp_asset('baumeister.css') ?>">
+</head>
+<body>
+<header class="kopf">
+  <div class="rahmen kopf__innen">
+    <span class="kopf__projekt">Im Birkenhain · Rudolfstetten-Friedlisberg</span>
+    <img class="kopf__marke" src="wortmarke.svg" alt="realnorth" width="166" height="22">
+  </div>
+</header>
+
+<main class="rahmen">
+  <p class="rubrik">Wohnüberbauung Im Birkenhain</p>
+  <h1>Ausschreibung Baumeisterarbeiten</h1>
+  <span class="linie" aria-hidden="true"></span>
+
+  <?php if ($zustand === 'gesendet') : ?>
+    <section class="danke" role="status">
+      <h2>Danke für Ihre Meldung</h2>
+      <p>Wir haben Ihre Angaben erhalten und nehmen Ihre Firma in die Ausschreibung im Februar 2027 auf. Die Unterlagen schicken wir an die angegebene E-Mail-Adresse.</p>
+      <p><a href="https://birkenhain.ch/">Zum Projekt auf birkenhain.ch</a></p>
+    </section>
+  <?php else : ?>
+    <p class="lead">
+      <?php if ($firma !== null) : ?>
+        Guten Tag. Diese Seite gehört zu unserem Schreiben an <strong><?= bp_e($firma['firma']) ?></strong><?= $briefAm !== '' ? ' vom ' . bp_e($briefAm) : '' ?>.
+      <?php endif; ?>
+      Die Real North AG schreibt die Baumeisterarbeiten für die Wohnüberbauung «Im Birkenhain» im Februar 2027 aus. Melden Sie uns hier, wer bei Ihnen die Ausschreibung bearbeitet.
+    </p>
+  <?php endif; ?>
+
+  <div class="spalten">
+    <section class="fakten" aria-labelledby="fakten-titel">
+      <h2 class="rubrik" id="fakten-titel">Das Projekt</h2>
+      <dl>
+        <dt>Bauherrschaft</dt><dd>Real North AG, Baar</dd>
+        <dt>Areal</dt><dd>Islerenstrasse, 8964 Rudolfstetten-Friedlisberg</dd>
+        <dt>Umfang</dt><dd>278 Mietwohnungen in den Häusern 1 bis 16, Tiefgarage mit zwei Zufahrten</dd>
+        <dt>1. Etappe</dt><dd>Häuser im nördlichen und östlichen Teil des Areals, über 150 Wohnungen</dd>
+        <dt>2. Etappe</dt><dd>frühestens ab 2030, nach dem Rückbau der bestehenden Bauten</dd>
+        <dt>Ausschreibung</dt><dd>Februar 2027</dd>
+        <dt>Baubeginn</dt><dd>voraussichtlich Sommer 2027</dd>
+      </dl>
+      <p><a href="https://birkenhain.ch/">Pläne und Bilder auf birkenhain.ch</a></p>
+    </section>
+
+    <?php if ($zustand !== 'gesendet') : ?>
+    <section class="formular" aria-labelledby="formular-titel">
+      <h2 class="rubrik" id="formular-titel">Interesse melden</h2>
+      <?php if ($zustand === 'fehler') : ?>
+        <p class="fehler" role="alert">Nicht gesendet: bitte die markierten Felder prüfen.</p>
+      <?php elseif ($zustand === 'zuviel') : ?>
+        <p class="fehler" role="alert">Zu viele Versuche aus diesem Netz. Bitte in einer Stunde erneut oder per E-Mail an verwaltung@realnorth.ch.</p>
+      <?php elseif ($zustand === 'server') : ?>
+        <p class="fehler" role="alert">Das hat nicht funktioniert. Bitte melden Sie sich per E-Mail an verwaltung@realnorth.ch.</p>
+      <?php endif; ?>
+      <form method="post" action="./" novalidate>
+        <p class="feld">
+          <label for="firma">Firma *</label>
+          <input id="firma" name="firma" type="text" autocomplete="organization" required maxlength="<?= BB_LIMITS['firma'] ?>" value="<?= $wert('firma') ?>"<?= $aria('firma') ?>>
+          <?= $fehltext('firma') ?>
+        </p>
+        <p class="feld">
+          <label for="ansprechperson">Ansprechperson *</label>
+          <input id="ansprechperson" name="ansprechperson" type="text" autocomplete="name" required maxlength="<?= BB_LIMITS['ansprechperson'] ?>" value="<?= $wert('ansprechperson') ?>"<?= $aria('ansprechperson') ?>>
+          <?= $fehltext('ansprechperson') ?>
+        </p>
+        <p class="feld">
+          <label for="funktion">Funktion</label>
+          <input id="funktion" name="funktion" type="text" autocomplete="organization-title" maxlength="<?= BB_LIMITS['funktion'] ?>" value="<?= $wert('funktion') ?>"<?= $aria('funktion') ?>>
+          <?= $fehltext('funktion') ?>
+        </p>
+        <p class="feld">
+          <label for="email">E-Mail *</label>
+          <input id="email" name="email" type="email" autocomplete="email" required maxlength="<?= BB_LIMITS['email'] ?>" value="<?= $wert('email') ?>"<?= $aria('email') ?>>
+          <?= $fehltext('email') ?>
+        </p>
+        <p class="feld">
+          <label for="telefon">Telefon</label>
+          <input id="telefon" name="telefon" type="tel" autocomplete="tel" maxlength="<?= BB_LIMITS['telefon'] ?>" value="<?= $wert('telefon') ?>"<?= $aria('telefon') ?>>
+          <?= $fehltext('telefon') ?>
+        </p>
+        <p class="feld">
+          <label for="bemerkung">Bemerkung</label>
+          <textarea id="bemerkung" name="bemerkung" rows="4" maxlength="<?= BB_LIMITS['bemerkung'] ?>" placeholder="z. B. Interesse an der 1. Etappe oder an Teillosen"><?= $wert('bemerkung') ?></textarea>
+        </p>
+        <?php if ($firma !== null) : ?>
+          <input type="hidden" name="code" value="<?= bp_e($firma['code']) ?>">
+        <?php else : ?>
+          <p class="feld">
+            <label for="code">Code aus dem Schreiben</label>
+            <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" value="<?= bp_e($code) ?>"<?= $aria('code') ?>>
+            <span class="hilfe">Sechs Zeichen unter dem QR-Code. Ohne Code ordnen wir Ihre Meldung von Hand zu.</span>
+            <?= $fehltext('code') ?>
+          </p>
+        <?php endif; ?>
+        <p class="honig" aria-hidden="true">
+          <label for="website">Website</label>
+          <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </p>
+        <p><button type="submit" class="knopf">Interesse melden</button></p>
+        <p class="hinweis">Wir verwenden diese Angaben nur für die Ausschreibung der Baumeisterarbeiten Im Birkenhain.</p>
+      </form>
+    </section>
+    <?php endif; ?>
+  </div>
+</main>
+
+<footer class="fuss">
+  <div class="rahmen">Real North AG · Unternehmer-Park 3 · 6340 Baar · +41 41 552 53 63 · <a href="mailto:verwaltung@realnorth.ch">verwaltung@realnorth.ch</a></div>
+</footer>
+</body>
+</html>
+    <?php
+}
+
+// --- Ablauf -------------------------------------------------------------------
+
+$methode = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+try {
+    if ($methode === 'POST') {
+        // Honigtopf: still verwerfen, Erfolg melden. Kein Bot soll lernen, woran es lag.
+        if (trim((string) ($_POST['website'] ?? '')) !== '') {
+            header('Location: /baumeister/?gesendet=1', true, 303);
+            exit;
+        }
+
+        if (bh_bump('baumeister:' . bh_client_ip()) > RATE_MAX_IP) {
+            http_response_code(429);
+            bp_seite(null, '', $_POST, [], 'zuviel');
+            exit;
+        }
+
+        $ergebnis = bb_validieren($_POST);
+        $value = $ergebnis['value'];
+        $firma = $value['code'] !== '' ? bb_firma_nach_code($value['code']) : null;
+        if ($ergebnis['ok'] && $value['code'] !== '' && $firma === null) {
+            $ergebnis['ok'] = false;
+            $ergebnis['fields']['code'] = 'Diesen Code kennen wir nicht. Bitte prüfen oder das Feld leer lassen.';
+        }
+        if (!$ergebnis['ok']) {
+            http_response_code(422);
+            bp_seite($firma, $value['code'], $value, $ergebnis['fields'], 'fehler');
+            exit;
+        }
+
+        $abgelegt = bb_meldung_ablegen($value);
+
+        $an = bh_config()['mail_notify_to'] ?? '';
+        if (is_string($an) && $an !== '') {
+            $mail = bb_meldung_mail($value, $abgelegt['firma'], $abgelegt['id']);
+            if (!bh_mail($an, $mail['subject'], $mail['body'])) {
+                bh_log('Baumeister: Benachrichtigung fehlgeschlagen für Meldung ' . $abgelegt['id']);
+            }
+        }
+
+        $query = ($abgelegt['firma'] !== null ? 'c=' . rawurlencode($abgelegt['firma']['code']) . '&' : '') . 'gesendet=1';
+        header('Location: /baumeister/?' . $query, true, 303);
+        exit;
+    }
+
+    if ($methode !== 'GET' && $methode !== 'HEAD') {
+        header('Allow: GET, POST', true, 405);
+        exit;
+    }
+
+    $roh = is_string($_GET['c'] ?? null) ? $_GET['c'] : '';
+    $code = bb_code_normalisieren($roh);
+    $firma = $code !== '' ? bb_firma_nach_code($code) : null;
+    $gesendet = ($_GET['gesendet'] ?? '') === '1';
+
+    if ($firma !== null && !$gesendet && $methode === 'GET' && !bp_ist_abrufer()) {
+        bb_aufruf($firma);
+    }
+
+    bp_seite($firma, $firma === null ? $code : '', $firma !== null ? ['firma' => $firma['firma']] : [], [], $gesendet ? 'gesendet' : '');
+} catch (Throwable $fehler) {
+    bh_log('Baumeister: ' . $fehler->getMessage());
+    http_response_code(500);
+    bp_seite(null, '', [], [], 'server');
+}

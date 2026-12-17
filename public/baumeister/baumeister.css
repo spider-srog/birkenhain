@@ -1,0 +1,324 @@
+/*
+ * /baumeister/ — Ziel des QR-Codes im Schreiben an die Baumeister.
+ *
+ * Im Auftritt der Real North AG wie der interne Bereich: Marineblau setzt,
+ * Graubraun trägt, Hellgrau öffnet. Rechte Winkel, Haarlinien, keine
+ * Schatten. Die Schriften liegen in /intern/schrift/ (SIL Open Font License).
+ */
+
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../intern/schrift/barlow-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../intern/schrift/barlow-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../intern/schrift/barlow-condensed-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../intern/schrift/barlow-condensed-latin-600-normal.woff2') format('woff2');
+}
+
+:root {
+  --marine: #0e2841;
+  --blau-2: #2c4a66;
+  --blau-4: #a8b8c6;
+  --blau-5: #d6dde4;
+  --grau: #3c3a38;
+  --grau-3: #6e6a66;
+  --grau-4: #dad8d5;
+  --hellgrau: #ebebeb;
+  --papier: #f5f5f5;
+  --weiss: #ffffff;
+  --text: 'Barlow', Aptos, Calibri, Arial, sans-serif;
+  --titel: 'Barlow Condensed', 'Barlow', Aptos, Calibri, Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--papier);
+  color: var(--grau);
+  font: 400 17px/1.55 var(--text);
+}
+
+a {
+  color: var(--marine);
+  text-underline-offset: 0.18em;
+}
+
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--marine);
+  outline-offset: 2px;
+}
+
+.rahmen {
+  width: min(68rem, 100% - 2.5rem);
+  margin-inline: auto;
+}
+
+/* --- Kopf ------------------------------------------------------------ */
+
+.kopf {
+  background: var(--weiss);
+  border-bottom: 1px solid var(--grau-4);
+}
+
+.kopf__innen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.25rem;
+}
+
+.kopf__projekt {
+  font: 500 13px/1.2 var(--titel);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+}
+
+.kopf__marke {
+  display: block;
+  width: 166px;
+  height: auto;
+}
+
+/* --- Inhalt ---------------------------------------------------------- */
+
+main {
+  padding: clamp(2rem, 6vw, 4rem) 0 clamp(3rem, 8vw, 5rem);
+}
+
+.rubrik {
+  margin: 0 0 0.5rem;
+  font: 500 13px/1.3 var(--titel);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--marine);
+}
+
+h1 {
+  margin: 0;
+  font: 600 clamp(2rem, 5vw, 3rem)/1.05 var(--titel);
+  letter-spacing: 0.01em;
+  color: var(--marine);
+}
+
+.linie {
+  display: block;
+  width: 5.5rem;
+  margin: 1rem 0 1.75rem;
+  border-top: 1.5px solid var(--marine);
+}
+
+.lead {
+  max-width: 44rem;
+  margin: 0 0 2.5rem;
+  font-size: 1.125rem;
+}
+
+.spalten {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: start;
+}
+
+.fakten,
+.formular,
+.danke {
+  background: var(--weiss);
+  border: 1px solid var(--grau-4);
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.danke {
+  margin: 0 0 2.5rem;
+  border-color: var(--blau-4);
+}
+
+.danke h2 {
+  margin: 0 0 0.5rem;
+  font: 600 1.5rem/1.2 var(--titel);
+  color: var(--marine);
+}
+
+.danke p:last-child,
+.fakten p:last-child {
+  margin-bottom: 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, auto) 1fr;
+  margin: 0 0 1.25rem;
+}
+
+dt,
+dd {
+  margin: 0;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--grau-4);
+}
+
+dt {
+  padding-right: 1rem;
+  font: 500 13px/1.6 var(--titel);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+}
+
+/* --- Formular -------------------------------------------------------- */
+
+.feld {
+  margin: 0 0 1.1rem;
+}
+
+.feld label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font: 500 12px/1.2 var(--titel);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--grau-3);
+}
+
+input[type='text'],
+input[type='email'],
+input[type='tel'],
+textarea {
+  width: 100%;
+  padding: 0.55rem 0;
+  font: inherit;
+  color: var(--grau);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--blau-4);
+  border-radius: 0;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input[aria-invalid='true'] {
+  border-bottom: 2px solid var(--marine);
+}
+
+.hilfe {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 14px;
+  color: var(--grau-3);
+}
+
+.fehlertext {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--marine);
+}
+
+.fehler {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 1rem;
+  background: var(--hellgrau);
+  border-left: 3px solid var(--marine);
+  color: var(--grau);
+}
+
+.honig {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.knopf {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 1.25rem;
+  font: 500 15px/1 var(--titel);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--weiss);
+  background: var(--marine);
+  border: 1px solid var(--marine);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.knopf:hover {
+  background: var(--blau-2);
+  border-color: var(--blau-2);
+}
+
+.hinweis {
+  margin: 0.75rem 0 0;
+  font-size: 14px;
+  color: var(--grau-3);
+}
+
+/* --- Fuss ------------------------------------------------------------ */
+
+.fuss {
+  padding: 1.5rem 0 2rem;
+  border-top: 1px solid var(--grau-4);
+  font-size: 13px;
+  color: var(--grau-3);
+}
+
+.fuss a {
+  color: inherit;
+}
+
+@media (max-width: 30rem) {
+  .kopf__projekt {
+    display: none;
+  }
+
+  dl {
+    grid-template-columns: 1fr;
+  }
+
+  dd {
+    padding-top: 0;
+    border-top: 0;
+  }
+}

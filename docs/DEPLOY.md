@@ -295,6 +295,39 @@ Seite «Umzug» ein (Standard 31.12.2030, `BU_ABBRUCH_STANDARD`).
 
 **Tests.** `npm run test:intern`, läuft in der CI.
 
+### Baumeister (`/intern/?seite=baumeister`) und `/baumeister/`
+
+Für die Ausschreibung der Baumeisterarbeiten (Februar 2027). Jede
+angeschriebene Firma bekommt im Brief einen QR-Code mit eigenem Code:
+`https://birkenhain.ch/baumeister/?c=<Code>`. Die Seite zählt den Aufruf,
+nennt die Firma und nimmt die Interessensmeldung entgegen (Firma,
+Ansprechperson, Funktion, E-Mail, Telefon, Bemerkung). Wer die Adresse von
+Hand eintippt, trägt den Code im Formular ein — ohne Code landet die
+Meldung unter «Meldungen ohne Code» und wird von Hand zugeordnet.
+
+| Seite | Was |
+| --- | --- |
+| Firmen | angeschrieben, QR-Code geöffnet (Anzahl, zuletzt), Ansprechperson, Status; Filter und CSV; darunter die Meldungen ohne Code |
+| Firma (`?baumeister=…`) | Meldungen, Aufrufe, Link, Status, Notizen, Verlauf, Anschrift |
+| Import | CSV `code;firma;zusatz;strasse;plz;ort;kategorie;telefon;web;brief_am` |
+
+**Daten.** Die Firmenliste mit den Codes kommt **nie ins Repository**; sie
+gelangt nur über «Baumeister → Import» auf den Server. Ein erneuter Import
+führt die Stammdaten nach und lässt Status, Aufrufe, Meldungen und Notizen
+stehen. Codes: sechs Zeichen aus `ACDEFGHJKLMNPQRTUVWXY34679` — ohne 0/O,
+1/I und die übrigen Verwechsler, weil sie auch abgetippt werden.
+
+**Was gezählt wird.** Pro Firma Anzahl, erster und letzter Aufruf — keine
+IP-Adresse, kein Gerät, kein Cookie. Vorschau-Abrufer von Messengern und
+Suchmaschinen zählen nicht, die Dankesseite nach dem Absenden auch nicht.
+
+**Meldung.** Status springt von «Angeschrieben» auf «Interesse gemeldet»;
+ein späterer Status bleibt. Die interne Mail geht an `mail_notify_to` und
+verlinkt die Firma. Honigtopf und Rate-Limit (zehn pro Stunde und IP) wie
+beim Anmeldeformular.
+
+**Tests.** `npm run test:baumeister`, läuft in der CI.
+
 ## Anmeldungen auslesen ohne Anmeldung am Bereich
 
 **Der kurze Weg: `https://birkenhain.ch/api/liste.php`.** Passwort
