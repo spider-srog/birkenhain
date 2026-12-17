@@ -4,8 +4,9 @@
  * /baumeister/ — Ziel des QR-Codes im Schreiben an die Baumeister.
  *
  * GET mit `?c=<Code>` aus dem QR-Code zählt den Aufruf bei der
- * angeschriebenen Firma, meldet den ersten Scan intern und füllt das
- * Formular mit ihrem Namen vor. Eingetippt wird der Code nie. POST nimmt die Interessensmeldung
+ * angeschriebenen Firma und füllt das Formular mit ihrem Namen vor.
+ * Eingetippt wird der Code nie. Mails gibt es keine: Scans und Meldungen
+ * stehen im internen Bereich unter «Baumeister». POST nimmt die Interessensmeldung
  * an und leitet mit 303 auf dieselbe Seite zurück (Post/Redirect/Get).
  *
  * Kein Cookie, keine IP in der Datenbank, kein Skript. Logik in
@@ -59,7 +60,7 @@ function bp_seite(?array $firma, string $code, array $werte, array $fehler, stri
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Ausschreibung Baumeisterarbeiten · Im Birkenhain</title>
+<title>Ausschreibung Aushub- und Baumeisterarbeiten · Im Birkenhain</title>
 <link rel="stylesheet" href="<?= bp_asset('baumeister.css') ?>">
 </head>
 <body>
@@ -72,7 +73,7 @@ function bp_seite(?array $firma, string $code, array $werte, array $fehler, stri
 
 <main class="rahmen">
   <p class="rubrik">Wohnüberbauung Im Birkenhain</p>
-  <h1>Ausschreibung Baumeisterarbeiten</h1>
+  <h1>Ausschreibung Aushub- und Baumeisterarbeiten</h1>
   <span class="linie" aria-hidden="true"></span>
 
   <?php if ($zustand === 'gesendet') : ?>
@@ -86,7 +87,7 @@ function bp_seite(?array $firma, string $code, array $werte, array $fehler, stri
       <?php if ($firma !== null) : ?>
         Guten Tag. Diese Seite gehört zu unserem Schreiben an <strong><?= bp_e($firma['firma']) ?></strong><?= $briefAm !== '' ? ' vom ' . bp_e($briefAm) : '' ?>.
       <?php endif; ?>
-      Die Real North AG schreibt die Baumeisterarbeiten für die Wohnüberbauung «Im Birkenhain» im Februar 2027 aus. Melden Sie uns hier, wer bei Ihnen die Ausschreibung bearbeitet.
+      Die Real North AG schreibt die Aushub- und Baumeisterarbeiten für die Wohnüberbauung «Im Birkenhain» im Februar 2027 aus. Wir würden uns über eine Eingabe freuen. Melden Sie uns hier, wer bei Ihnen die Ausschreibung bearbeitet.
     </p>
   <?php endif; ?>
 
@@ -157,7 +158,7 @@ function bp_seite(?array $firma, string $code, array $werte, array $fehler, stri
           <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
         </p>
         <p><button type="submit" class="knopf">Interesse melden</button></p>
-        <p class="hinweis">Wir verwenden diese Angaben nur für die Ausschreibung der Baumeisterarbeiten Im Birkenhain.</p>
+        <p class="hinweis">Wir verwenden diese Angaben nur für die Ausschreibung der Aushub- und Baumeisterarbeiten Im Birkenhain.</p>
       </form>
     </section>
     <?php endif; ?>
@@ -201,14 +202,6 @@ try {
 
         $abgelegt = bb_meldung_ablegen($value);
 
-        $an = bh_config()['mail_notify_to'] ?? '';
-        if (is_string($an) && $an !== '') {
-            $mail = bb_meldung_mail($value, $abgelegt['firma'], $abgelegt['id']);
-            if (!bh_mail($an, $mail['subject'], $mail['body'])) {
-                bh_log('Baumeister: Benachrichtigung fehlgeschlagen für Meldung ' . $abgelegt['id']);
-            }
-        }
-
         $query = ($abgelegt['firma'] !== null ? 'c=' . rawurlencode($abgelegt['firma']['code']) . '&' : '') . 'gesendet=1';
         header('Location: /baumeister/?' . $query, true, 303);
         exit;
@@ -224,15 +217,8 @@ try {
     $firma = $code !== '' ? bb_firma_nach_code($code) : null;
     $gesendet = ($_GET['gesendet'] ?? '') === '1';
 
-    if ($firma !== null && !$gesendet && $methode === 'GET' && !bp_ist_abrufer() && bb_aufruf($firma)) {
-        // Erster Scan dieser Firma: intern melden, wer geöffnet hat.
-        $an = bh_config()['mail_notify_to'] ?? '';
-        if (is_string($an) && $an !== '') {
-            $mail = bb_scan_mail($firma);
-            if (!bh_mail($an, $mail['subject'], $mail['body'])) {
-                bh_log('Baumeister: Scan-Meldung fehlgeschlagen für ' . $firma['code']);
-            }
-        }
+    if ($firma !== null && !$gesendet && $methode === 'GET' && !bp_ist_abrufer()) {
+        bb_aufruf($firma);
     }
 
     bp_seite($firma, '', $firma !== null ? ['firma' => $firma['firma']] : [], [], $gesendet ? 'gesendet' : '');

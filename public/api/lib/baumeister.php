@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Baumeister — wer zur Ausschreibung der Baumeisterarbeiten angeschrieben
+ * Baumeister — wer zur Ausschreibung der Aushub- und Baumeisterarbeiten angeschrieben
  * wurde, wer den QR-Code im Schreiben geöffnet und wer Interesse gemeldet hat.
  *
  * Jede angeschriebene Firma hat einen eigenen Code. Der QR-Code im Brief
@@ -189,19 +189,6 @@ function bb_aufruf(array $firma): bool
     return false;
 }
 
-/** Interne Meldung beim ersten Scan einer Firma. */
-function bb_scan_mail(array $firma): array
-{
-    return [
-        'subject' => 'QR-Code geöffnet — ' . $firma['firma'],
-        'body' => implode("\n", [
-            $firma['firma'] . ', ' . trim($firma['plz'] . ' ' . $firma['ort']) . ' hat den QR-Code aus dem Schreiben zur Ausschreibung der Baumeisterarbeiten geöffnet (Code ' . $firma['code'] . ').',
-            '',
-            'Öffnen: ' . bh_origin() . '/intern/?baumeister=' . $firma['id'],
-        ]),
-    ];
-}
-
 /**
  * Prüft die Interessensmeldung. Verbindlich ist diese Prüfung, nicht die
  * im Browser.
@@ -294,31 +281,6 @@ function bb_protokoll(string $benutzer, string $aktion, string $schluessel = '',
     )");
     $db->prepare('INSERT INTO bi_protokoll (zeit, benutzer, aktion, email_hash, detail) VALUES (?, ?, ?, ?, ?)')
         ->execute([time(), $benutzer, $aktion, $schluessel, $detail]);
-}
-
-function bb_meldung_mail(array $value, ?array $firma, int $meldungId): array
-{
-    $zeilen = [
-        'Firma: ' . $value['firma'],
-        'Ansprechperson: ' . $value['ansprechperson'] . ($value['funktion'] !== '' ? ', ' . $value['funktion'] : ''),
-        'E-Mail: ' . $value['email'],
-    ];
-    if ($value['telefon'] !== '') {
-        $zeilen[] = 'Telefon: ' . $value['telefon'];
-    }
-    if ($value['bemerkung'] !== '') {
-        $zeilen[] = '';
-        $zeilen[] = $value['bemerkung'];
-    }
-
-    $kopf = $firma !== null
-        ? ['Zugeordnet über den Code ' . $firma['code'] . ': ' . $firma['firma'] . '.', 'Öffnen: ' . bh_origin() . '/intern/?baumeister=' . $firma['id']]
-        : ['Ohne Code eingegangen — bitte im Bereich einer Firma zuordnen.', 'Öffnen: ' . bh_origin() . '/intern/?seite=baumeister#ohne-zuordnung'];
-
-    return [
-        'subject' => 'Interesse Baumeisterarbeiten — ' . $value['firma'],
-        'body' => implode("\n", array_merge($kopf, [''], $zeilen, ['', 'Meldung Nr. ' . $meldungId])),
-    ];
 }
 
 // --- Interner Bereich ---------------------------------------------------------

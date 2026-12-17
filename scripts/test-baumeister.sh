@@ -87,7 +87,7 @@ check "Import ohne Kopfzeile code/firma: 422" \
 check "QR-Code: Firma genannt" "$(n "$BASE/baumeister/?c=KC4ATM" | grep -c 'Schreiben an <strong>Muster Bau AG</strong> vom 17. Dezember 2026')" "1"
 check "Code mit Leerzeichen und klein" "$(n "$BASE/baumeister/?c=kc4%20atm" | grep -c 'Muster Bau AG</strong>')" "1"
 check "zwei Aufrufe gezählt" "$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")" "2"
-check "erster Scan meldet sich intern, der zweite nicht" "$(grep -c 'Subject: QR-Code geöffnet — Muster Bau AG' "$DATA/mail.log" || true)" "1"
+check "keine Mail beim Scan" "$(cat "$DATA/mail.log" 2>/dev/null | grep -c 'QR-Code geöffnet' || true)" "0"
 check "erster Scan im Verlauf" "$(db "SELECT COUNT(*) FROM bi_protokoll WHERE aktion='QR-Code erstmals geöffnet'")" "1"
 curl -s --noproxy '*' -A 'WhatsApp/2.23' -o /dev/null "$BASE/baumeister/?c=KC4ATM"
 curl -s --noproxy '*' -o /dev/null "$BASE/baumeister/?c=KC4ATM"
@@ -111,8 +111,7 @@ VORHER="$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")"
 n -o /dev/null "$BASE/baumeister/?c=KC4ATM&gesendet=1"
 check "Dankesseite zählt nicht als Aufruf" "$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")" "$VORHER"
 check "Dankesseite" "$(n "$BASE/baumeister/?c=KC4ATM&gesendet=1" | grep -c 'Danke für Ihre Meldung')" "1"
-check "Benachrichtigung zur Meldung, zugeordnet" "$(grep -c 'Zugeordnet über den Code KC4ATM' "$DATA/mail.log" || true)" "1"
-check "Mails verlinken die Firma" "$(grep -c 'Öffnen: .*/intern/?baumeister=' "$DATA/mail.log" || true)" "2"
+check "keine Mail bei der Meldung" "$(cat "$DATA/mail.log" 2>/dev/null | grep -c 'Baumeister' || true)" "0"
 check "unbekannter Code: angenommen, ohne Zuordnung" \
   "$(n -o /dev/null -w '%{http_code}' -d code=QQQQQQ -d firma=X -d ansprechperson=Y -d email=y@x.example "$BASE/baumeister/"; db 'SELECT COUNT(*) FROM bi_bm_meldungen WHERE firma_id IS NULL')" "3031"
 check "Meldung ohne Code" \

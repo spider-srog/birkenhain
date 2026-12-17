@@ -297,12 +297,12 @@ Seite «Umzug» ein (Standard 31.12.2030, `BU_ABBRUCH_STANDARD`).
 
 ### Baumeister (`/intern/?seite=baumeister`) und `/baumeister/`
 
-Für die Ausschreibung der Baumeisterarbeiten (Februar 2027). Jede
+Für die Ausschreibung der Aushub- und Baumeisterarbeiten (Februar 2027). Jede
 angeschriebene Firma bekommt im Brief einen QR-Code mit eigenem Code:
 `https://birkenhain.ch/baumeister/?c=<Code>`. Die Seite zählt den Aufruf,
 nennt die Firma und nimmt die Interessensmeldung entgegen (Firma,
-Ansprechperson, Funktion, E-Mail, Telefon, Bemerkung). Der erste Scan
-einer Firma geht als Mail an `mail_notify_to`. Eingetippt wird der Code
+Ansprechperson, Funktion, E-Mail, Telefon, Bemerkung). Mails verschickt
+die Seite keine; Scans und Meldungen stehen im Bereich. Eingetippt wird der Code
 nie: wer die Adresse von Hand eingibt, landet unter «Meldungen ohne Code»
 und wird im Bereich zugeordnet.
 
@@ -322,8 +322,7 @@ IP-Adresse, kein Gerät, kein Cookie. Vorschau-Abrufer von Messengern und
 Suchmaschinen zählen nicht, die Dankesseite nach dem Absenden auch nicht.
 
 **Meldung.** Status springt von «Angeschrieben» auf «Interesse gemeldet»;
-ein späterer Status bleibt. Die interne Mail geht an `mail_notify_to` und
-verlinkt die Firma. Honigtopf und Rate-Limit (zehn pro Stunde und IP) wie
+ein späterer Status bleibt. Honigtopf und Rate-Limit (zehn pro Stunde und IP) wie
 beim Anmeldeformular.
 
 **Tests.** `npm run test:baumeister`, läuft in der CI.

@@ -48,7 +48,7 @@ function bb_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
     ?>
   <div class="titelzeile">
     <div>
-      <p class="rubrik">Ausschreibung Baumeisterarbeiten · Februar 2027</p>
+      <p class="rubrik">Ausschreibung Aushub- und Baumeisterarbeiten · Februar 2027</p>
       <h1>Baumeister</h1>
     </div>
     <?php bb_unternav('baumeister'); ?>
