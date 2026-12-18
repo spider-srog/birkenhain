@@ -300,16 +300,24 @@ Seite «Umzug» ein (Standard 31.12.2030, `BU_ABBRUCH_STANDARD`).
 Für die Ausschreibung der Aushub- und Baumeisterarbeiten (Februar 2027). Jede
 angeschriebene Firma bekommt im Brief einen QR-Code mit eigenem Code:
 `https://birkenhain.ch/baumeister/?c=<Code>`. Die Seite zählt den Aufruf,
-nennt die Firma und nimmt die Interessensmeldung entgegen (Firma,
-Ansprechperson, Funktion, E-Mail, Telefon, Bemerkung). Mails verschickt
-die Seite keine; Scans und Meldungen stehen im Bereich. Eingetippt wird der Code
+legt den Code ins Cookie `bh_baumeister` (120 Tage, SameSite=Lax) und leitet
+auf `/?willkommen=1` weiter. Dort schwebt unten rechts ein durchscheinendes
+Fenster über der Seite (`src/components/BaumeisterGruss.astro`): «Willkommen,
+<Firma>» und die Frage «Haben Sie Interesse mitzurechnen?» mit Ja und Nein.
+Es sperrt nichts; man kann die Seiten wechseln, und es kommt wieder, bis die
+Frage beantwortet oder das Fenster geschlossen ist. Die Antwort geht an
+`/api/baumeister.php` und steht im Bereich. Nur wer das Cookie trägt, löst
+eine Anfrage aus. `/baumeister/` ohne Code nimmt die Ansprechperson entgegen
+(Firma, Ansprechperson, Funktion, E-Mail, Telefon, Bemerkung); das Cookie
+füllt die Firma vor. Mails verschickt die Seite keine; Scans, Antworten und
+Meldungen stehen im Bereich. Eingetippt wird der Code
 nie: wer die Adresse von Hand eingibt, landet unter «Meldungen ohne Code»
 und wird im Bereich zugeordnet.
 
 | Seite | Was |
 | --- | --- |
-| Firmen | angeschrieben, QR-Code geöffnet (Anzahl, zuletzt), Ansprechperson, Status; Filter und CSV; darunter die Meldungen ohne Code |
-| Firma (`?baumeister=…`) | Meldungen, Aufrufe, Link, Status, Notizen, Verlauf, Anschrift |
+| Firmen | angeschrieben, QR-Code geöffnet (Anzahl, zuletzt), Mitrechnen (Ja/Nein, wann), Ansprechperson, Status; Filter und CSV; darunter die Meldungen ohne Code |
+| Firma (`?baumeister=…`) | Mitrechnen, Meldungen, Aufrufe, Link, Status, Notizen, Verlauf, Anschrift |
 | Import | CSV `code;firma;zusatz;strasse;plz;ort;kategorie;telefon;web;brief_am` |
 
 **Daten.** Die Firmenliste mit den Codes kommt **nie ins Repository**; sie
@@ -318,8 +326,13 @@ führt die Stammdaten nach und lässt Status, Aufrufe, Meldungen und Notizen
 stehen. Codes: sechs Zeichen aus `ACDEFGHJKLMNPQRTUVWXY34679`.
 
 **Was gezählt wird.** Pro Firma Anzahl, erster und letzter Aufruf — keine
-IP-Adresse, kein Gerät, kein Cookie. Vorschau-Abrufer von Messengern und
+IP-Adresse, kein Gerät. Das Cookie trägt nur den Code. Vorschau-Abrufer von Messengern und
 Suchmaschinen zählen nicht, die Dankesseite nach dem Absenden auch nicht.
+
+**Mitrechnen.** Ja setzt «Angeschrieben» oder «Abgesagt» auf «Interesse
+gemeldet», Nein «Angeschrieben» oder «Interesse gemeldet» auf «Abgesagt»;
+«Unterlagen versendet» und «Offerte erhalten» bleiben. Die letzte Antwort
+gilt, jede steht im Verlauf. POST nur von der eigenen Origin.
 
 **Meldung.** Status springt von «Angeschrieben» auf «Interesse gemeldet»;
 ein späterer Status bleibt. Honigtopf und Rate-Limit (zehn pro Stunde und IP) wie

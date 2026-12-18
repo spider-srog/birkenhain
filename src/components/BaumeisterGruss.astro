@@ -1,0 +1,316 @@
+---
+import { withBase } from '../i18n/routes';
+
+/**
+ * Begruessungsfenster fuer die Bauunternehmungen, die wir zur Ausschreibung
+ * der Aushub- und Baumeisterarbeiten angeschrieben haben.
+ *
+ * Der QR-Code im Brief fuehrt auf /baumeister/?c=<Code>. Die Seite zaehlt
+ * den Aufruf, legt den Code ins Cookie `bh_baumeister` und leitet auf
+ * /?willkommen=1 weiter. Nur wer dieses Cookie traegt, loest hier eine
+ * Anfrage an /api/baumeister.php aus; alle anderen Besucher sehen nichts
+ * und schicken nichts.
+ *
+ * Das Fenster schwebt unten rechts ueber der Seite und sperrt nichts: man
+ * kann weiterlesen, scrollen und die Seiten wechseln, es kommt auf jeder
+ * Seite wieder, bis die Frage beantwortet oder das Fenster geschlossen ist.
+ * Die Antwort steht im internen Bereich unter «Baumeister».
+ *
+ * Deutsch auch auf /en/: angeschrieben sind Schweizer Firmen.
+ */
+const api = withBase('/api/baumeister.php');
+const formular = withBase('/baumeister/');
+---
+
+<aside
+  class="bm"
+  data-bm
+  data-api={api}
+  role="dialog"
+  aria-modal="false"
+  aria-labelledby="bm-titel"
+  hidden
+>
+  <button class="bm__zu" type="button" data-bm-zu aria-label="Fenster schliessen">
+    <span aria-hidden="true">×</span>
+  </button>
+
+  <p class="bm__rubrik">Ausschreibung Aushub- und Baumeisterarbeiten</p>
+  <p class="bm__titel" id="bm-titel">Willkommen, <span data-bm-firma></span></p>
+
+  <div data-bm-schritt="frage">
+    <p class="bm__text">
+      Hier finden Sie Pläne und Bilder zur Wohnüberbauung Im Birkenhain. Die Ausschreibung folgt im
+      Februar 2027.
+    </p>
+    <p class="bm__frage">Haben Sie Interesse mitzurechnen?</p>
+    <div class="bm__knoepfe">
+      <button class="btn btn--primary btn--compact bm__knopf" type="button" data-bm-antwort="ja">Ja</button>
+      <button class="btn btn--glass btn--compact bm__knopf" type="button" data-bm-antwort="nein">Nein</button>
+    </div>
+  </div>
+
+  <div data-bm-schritt="ja" hidden>
+    <p class="bm__text">
+      Danke. Wir berücksichtigen Sie in der Ausschreibung im Februar 2027. Nennen Sie uns Ihre
+      Ansprechperson, dann gehen die Unterlagen direkt an sie.
+    </p>
+    <p class="bm__links">
+      <a class="bm__link" href={formular}>Ansprechperson melden</a>
+      <button class="bm__aendern" type="button" data-bm-aendern>Antwort ändern</button>
+    </p>
+  </div>
+
+  <div data-bm-schritt="nein" hidden>
+    <p class="bm__text">Danke für Ihre Rückmeldung.</p>
+    <p class="bm__links">
+      <button class="bm__aendern" type="button" data-bm-aendern>Antwort ändern</button>
+    </p>
+  </div>
+
+  <p class="bm__fehler" data-bm-fehler role="alert" hidden>
+    Das hat nicht funktioniert. Bitte melden Sie sich unter +41 41 552 53 63 oder
+    verwaltung@realnorth.ch.
+  </p>
+</aside>
+
+<style>
+  .bm {
+    position: fixed;
+    right: clamp(0.75rem, 2.5vw, 2rem);
+    bottom: clamp(0.75rem, 2.5vw, 2rem);
+    z-index: 40;
+    width: min(23.5rem, calc(100vw - 1.5rem));
+    padding: var(--space-m) var(--space-m) var(--space-s);
+    color: var(--c-text-inverse);
+    /* Durchscheinend: die Seite bleibt dahinter sichtbar. */
+    background: rgb(44 51 43 / 0.78);
+    backdrop-filter: blur(14px) saturate(1.15);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    border: var(--hairline-inverse);
+    animation: bm-ein 420ms var(--ease-reveal) both;
+  }
+
+  .bm[hidden] {
+    display: none;
+  }
+
+  /* Ohne Unschaerfe-Filter waere der Text auf hellen Bildern schlecht lesbar. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .bm {
+      background: rgb(44 51 43 / 0.92);
+    }
+  }
+
+  @keyframes bm-ein {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bm {
+      animation: none;
+    }
+  }
+
+  .bm__zu {
+    position: absolute;
+    top: var(--space-2xs);
+    right: var(--space-2xs);
+    padding: var(--space-3xs) var(--space-2xs);
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--c-text-inverse-muted);
+  }
+
+  .bm__zu:hover {
+    color: var(--c-text-inverse);
+  }
+
+  .bm__rubrik {
+    margin: 0 var(--space-l) var(--space-2xs) 0;
+    font-size: 0.6875rem;
+    font-weight: var(--fw-medium);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--c-kicker-inverse, #e4dccb);
+  }
+
+  .bm__titel {
+    margin: 0 var(--space-m) var(--space-xs) 0;
+    font-size: 1.25rem;
+    font-weight: var(--fw-light);
+    line-height: 1.25;
+    color: #fff;
+  }
+
+  .bm__text {
+    margin: 0 0 var(--space-s);
+    max-width: none;
+    font-size: 0.875rem;
+    font-weight: var(--fw-light);
+    line-height: 1.5;
+    color: #e4dfd4;
+  }
+
+  .bm__frage {
+    margin: 0 0 var(--space-xs);
+    font-size: 1rem;
+    font-weight: var(--fw-medium);
+    color: #fff;
+  }
+
+  .bm__knoepfe {
+    display: flex;
+    gap: var(--space-2xs);
+  }
+
+  .bm__knopf {
+    flex: 1 1 0;
+  }
+
+  .bm__knopf[disabled] {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .bm__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-xs) var(--space-s);
+    margin: 0;
+  }
+
+  .bm__link {
+    font-size: 0.875rem;
+    color: #fff;
+    text-decoration: none;
+    border-bottom: 1px solid rgb(255 255 255 / 0.5);
+  }
+
+  .bm__link:hover {
+    border-bottom-color: #fff;
+  }
+
+  .bm__aendern {
+    font-size: 0.8125rem;
+    font-weight: var(--fw-light);
+    color: #e4dfd4;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .bm__fehler {
+    margin: var(--space-xs) 0 0;
+    font-size: 0.8125rem;
+    color: #f3d2c4;
+  }
+
+  /* Die Leiste fuer Mietinteressenten waere fuer eine Bauunternehmung nur
+     im Weg — solange das Fenster da ist, bleibt sie weg. */
+  :global(html[data-bm] [data-stickybar]) {
+    display: none !important;
+  }
+</style>
+
+<script>
+  const box = document.querySelector<HTMLElement>('[data-bm]');
+  const ZU = 'birkenhain:baumeister-zu';
+
+  const merken = (wert: string | null) => {
+    try {
+      if (wert === null) sessionStorage.removeItem(ZU);
+      else sessionStorage.setItem(ZU, wert);
+    } catch {
+      /* Ohne sessionStorage kommt das Fenster eben auf jeder Seite. */
+    }
+  };
+  const gemerkt = () => {
+    try {
+      return sessionStorage.getItem(ZU) === '1';
+    } catch {
+      return false;
+    }
+  };
+
+  const hatCookie = document.cookie.split(';').some((teil) => teil.trim().startsWith('bh_baumeister='));
+
+  if (box && hatCookie) {
+    const api = box.dataset.api ?? '/api/baumeister.php';
+    const schritte = box.querySelectorAll<HTMLElement>('[data-bm-schritt]');
+    const fehler = box.querySelector<HTMLElement>('[data-bm-fehler]');
+    const knoepfe = box.querySelectorAll<HTMLButtonElement>('[data-bm-antwort]');
+
+    // Frisch vom QR-Code: das Fenster kommt auf jeden Fall, auch wenn es
+    // in dieser Sitzung schon geschlossen oder die Frage beantwortet war.
+    const adresse = new URL(location.href);
+    const frisch = adresse.searchParams.has('willkommen');
+    if (frisch) {
+      merken(null);
+      adresse.searchParams.delete('willkommen');
+      history.replaceState(history.state, '', adresse.pathname + adresse.search + adresse.hash);
+    }
+
+    const zeige = (schritt: string) => {
+      schritte.forEach((el) => {
+        el.hidden = el.dataset.bmSchritt !== schritt;
+      });
+      if (fehler) fehler.hidden = true;
+    };
+
+    const oeffnen = () => {
+      box.hidden = false;
+      document.documentElement.dataset.bm = '';
+    };
+
+    const schliessen = () => {
+      box.hidden = true;
+      delete document.documentElement.dataset.bm;
+      merken('1');
+    };
+
+    box.querySelector('[data-bm-zu]')?.addEventListener('click', schliessen);
+    box.querySelectorAll('[data-bm-aendern]').forEach((el) => el.addEventListener('click', () => zeige('frage')));
+
+    knoepfe.forEach((knopf) =>
+      knopf.addEventListener('click', async () => {
+        const antwort = knopf.dataset.bmAntwort ?? '';
+        knoepfe.forEach((k) => (k.disabled = true));
+        try {
+          const r = await fetch(api, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ antwort }),
+          });
+          if (!r.ok) throw new Error(String(r.status));
+          zeige(antwort);
+        } catch {
+          if (fehler) fehler.hidden = false;
+        } finally {
+          knoepfe.forEach((k) => (k.disabled = false));
+        }
+      }),
+    );
+
+    if (frisch || !gemerkt()) {
+      fetch(api, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { ok?: boolean; firma?: string; antwort?: string } | null) => {
+          if (!d?.ok || !d.firma) return;
+          // Beantwortet: nur nach einem frischen Scan wieder zeigen.
+          if (d.antwort && !frisch) return;
+          const name = box.querySelector('[data-bm-firma]');
+          if (name) name.textContent = d.firma;
+          zeige(d.antwort === 'ja' || d.antwort === 'nein' ? d.antwort : 'frage');
+          oeffnen();
+        })
+        .catch(() => {
+          /* Ohne API (statische Vorschau) bleibt das Fenster zu. */
+        });
+    }
+  }
+</script>

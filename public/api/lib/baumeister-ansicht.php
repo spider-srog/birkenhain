@@ -38,6 +38,16 @@ function bb_aufruf_text(array $f): string
         . '<span class="zeile-neben">zuletzt ' . bi_e(bi_zeitpunkt($f['letzter_aufruf'])) . '</span>';
 }
 
+/** Antwort aus dem Begrüssungsfenster: Ja, Nein oder noch keine. */
+function bb_mitrechnen_text(array $f): string
+{
+    if ($f['mitrechnen'] === '') {
+        return '<span class="leise">' . ($f['aufrufe'] > 0 ? 'keine Antwort' : '—') . '</span>';
+    }
+    return '<span class="mitrechnen mitrechnen--' . bi_e($f['mitrechnen']) . '">' . bi_e(BB_MITRECHNEN[$f['mitrechnen']]) . '</span>'
+        . '<span class="zeile-neben">' . bi_e(bi_zeitpunkt($f['mitrechnen_am'])) . '</span>';
+}
+
 // --- Liste ------------------------------------------------------------------
 
 function bb_seite_liste(array $sitzung, array $alle, array $treffer, array $f, array $kz, array $meldungen, int $aussortiert, string $meldung): void
@@ -60,7 +70,7 @@ function bb_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
     <p class="leer">Noch keine Firmen. Unter <a href="?seite=baumeister-import">Import</a> die Liste der angeschriebenen Baumeister einlesen.</p>
   <?php else : ?>
 
-  <section class="kennzahlen kennzahlen--fuenf" aria-label="Kennzahlen">
+  <section class="kennzahlen kennzahlen--sechs" aria-label="Kennzahlen">
     <?= bi_registermarken() ?>
     <a class="kennzahl" href="?seite=baumeister">
       <span class="kennzahl__wert"><?= bi_e($kz['firmen']) ?></span>
@@ -69,6 +79,10 @@ function bb_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
     <a class="kennzahl" href="?seite=baumeister&amp;merkmal=geoeffnet">
       <span class="kennzahl__wert"><?= bi_e($kz['geoeffnet']) ?><span class="kennzahl__von">/<?= bi_e($kz['firmen']) ?></span></span>
       <span class="kennzahl__text">QR-Code geöffnet</span>
+    </a>
+    <a class="kennzahl" href="?seite=baumeister&amp;merkmal=mitrechnen_ja">
+      <span class="kennzahl__wert"><?= bi_e($kz['ja']) ?><span class="kennzahl__von">/<?= bi_e($kz['firmen']) ?></span></span>
+      <span class="kennzahl__text">Mitrechnen: Ja · <?= bi_e($kz['nein']) ?> Nein</span>
     </a>
     <a class="kennzahl" href="?seite=baumeister&amp;merkmal=gemeldet">
       <span class="kennzahl__wert"><?= bi_e($kz['gemeldet']) ?><span class="kennzahl__von">/<?= bi_e($kz['firmen']) ?></span></span>
@@ -95,7 +109,10 @@ function bb_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
     <?= bu_auswahl('merkmal', $f['merkmal'], [
         'geoeffnet' => 'QR-Code geöffnet',
         'nicht_geoeffnet' => 'nicht geöffnet',
-        'gemeldet' => 'Interesse gemeldet',
+        'gemeldet' => 'Ansprechperson gemeldet',
+        'mitrechnen_ja' => 'Mitrechnen: Ja',
+        'mitrechnen_nein' => 'Mitrechnen: Nein',
+        'ohne_antwort' => 'geöffnet, ohne Antwort',
     ], 'alle', 'Merkmal') ?>
     <p class="filter__knoepfe">
       <button type="submit" class="knopf">Filtern</button>
@@ -119,6 +136,7 @@ function bb_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
           <th scope="col">Kat.</th>
           <th scope="col">Code</th>
           <th scope="col">QR-Code</th>
+          <th scope="col">Mitrechnen</th>
           <th scope="col">Ansprechperson</th>
           <th scope="col">Status</th>
         </tr>
@@ -136,6 +154,7 @@ function bb_seite_liste(array $sitzung, array $alle, array $treffer, array $f, a
             <td><?= bi_e($x['kategorie']) ?></td>
             <td class="code"><?= bi_e($x['code']) ?></td>
             <td class="zeit"><?= bb_aufruf_text($x) ?></td>
+            <td class="zeit"><?= bb_mitrechnen_text($x) ?></td>
             <td>
               <?php if ($m === null) : ?>
                 <span class="leise">—</span>
@@ -234,6 +253,14 @@ function bb_seite_firma(array $sitzung, array $x, array $meldungen, array $verla
             </dl>
           <?php endforeach; ?>
         <?php endif; ?>
+      </section>
+
+      <section class="block">
+        <h2 class="rubrik">Mitrechnen</h2>
+        <p>Frage im Begrüssungsfenster auf birkenhain.ch: «Haben Sie Interesse mitzurechnen?»</p>
+        <dl class="angaben">
+          <dt>Antwort</dt><dd><?= $x['mitrechnen'] !== '' ? bb_mitrechnen_text($x) : '<span class="leise">' . ($x['aufrufe'] > 0 ? 'noch keine' : 'QR-Code noch nicht geöffnet') . '</span>' ?></dd>
+        </dl>
       </section>
 
       <section class="block">

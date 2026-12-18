@@ -1138,6 +1138,10 @@ body.login .inhalt {
   grid-template-columns: repeat(5, 1fr);
 }
 
+.kennzahlen--sechs {
+  grid-template-columns: repeat(6, 1fr);
+}
+
 .kennzahl__von {
   font-size: 0.55em;
   color: var(--grau-3);
@@ -1333,7 +1337,8 @@ body.login .inhalt {
   }
 
   .kennzahlen,
-  .kennzahlen--fuenf {
+  .kennzahlen--fuenf,
+  .kennzahlen--sechs {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -1386,3 +1391,13 @@ body.login .inhalt {
     background: var(--weiss);
   }
 }
+
+/* Antwort aus dem Begrüssungsfenster auf birkenhain.ch. */
+.mitrechnen {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  font-weight: 600;
+}
+
+.mitrechnen--ja { color: var(--weiss); background: var(--marine); }
+.mitrechnen--nein { color: var(--grau-3); background: var(--hellgrau); }
