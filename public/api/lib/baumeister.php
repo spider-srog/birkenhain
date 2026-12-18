@@ -39,6 +39,7 @@ const BB_KATEGORIE = [
     'B' => 'B · regional, Teillose',
     'C' => 'C · lokal, Kleinbauten',
     'S' => 'S · Spezialist',
+    'T' => 'T · Tiefbau, Aushub',
 ];
 
 /** Ohne 0/O, 1/I und die übrigen Verwechsler — der Code wird auch abgetippt. */
