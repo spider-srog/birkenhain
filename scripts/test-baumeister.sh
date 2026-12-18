@@ -73,11 +73,12 @@ T="$(csrf)"
 check "Seite Baumeister im Bereich" "$(status_of "$BASE/intern/?seite=baumeister")" "200"
 check "Import-Seite" "$(status_of "$BASE/intern/?seite=baumeister-import")" "200"
 
-CSV=$'code;firma;zusatz;strasse;plz;ort;kategorie;telefon;web;brief_am\nKC4ATM;Muster Bau AG;;Hauptstrasse 1;5000;Aarau;A;056 000 00 00;muster.example;17.12.2026\nHX7QRP;Beispiel Hochbau AG;Niederlassung Zürich;Seestrasse 9;8000;Zürich;B;;;2026-12-17\n00000;Kaputt AG;;;;;;;;'
+CSV=$'code;firma;zusatz;strasse;plz;ort;kategorie;telefon;web;brief_am\nKC4ATM;Muster Bau AG;;Hauptstrasse 1;5000;Aarau;A;056 000 00 00;muster.example;17.12.2026\nHX7QRP;Beispiel Hochbau AG;Niederlassung Zürich;Seestrasse 9;8000;Zürich;t;;;2026-12-17\n00000;Kaputt AG;;;;;;;;'
 check "Import" \
   "$(c -o /dev/null -w '%{http_code}' -d csrf="$T" -d aktion=baumeister_import --data-urlencode "daten=$CSV" "$BASE/intern/")" "303"
 check "zwei Firmen angelegt, eine übersprungen" "$(db 'SELECT COUNT(*) FROM bi_bm_firmen')" "2"
 check "Rückmeldung nennt die übersprungene Zeile" "$(c "$BASE/intern/?seite=baumeister" | grep -c 'Zeile 4')" "1"
+check "Kategorie T (Tiefbau), klein geschrieben" "$(db "SELECT kategorie FROM bi_bm_firmen WHERE code='HX7QRP'")" "T"
 check "Datum als ISO" "$(db "SELECT brief_am FROM bi_bm_firmen WHERE code='KC4ATM'")" "2026-12-17"
 check "Import ohne Kopfzeile code/firma: 422" \
   "$(status_of -d csrf="$T" -d aktion=baumeister_import --data-urlencode $'daten=a;b\n1;2' "$BASE/intern/")" "422"
