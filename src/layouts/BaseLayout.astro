@@ -4,6 +4,7 @@ import '../styles/base.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import StickyBar from '../components/StickyBar.astro';
+import BaumeisterGruss from '../components/BaumeisterGruss.astro';
 import StructuredData from '../components/StructuredData.astro';
 import VorschauHinweis from '../components/VorschauHinweis.astro';
 import ogQuelle from '../assets/arrival.jpg';
@@ -110,6 +111,7 @@ const ogBildUrl = new URL(ogBild.src, seo.canonical).href;
     </main>
 
     <StickyBar page={page} locale={locale} />
+    <BaumeisterGruss />
     <SiteFooter locale={locale} />
 
     {/* Scroll-Reveal. Laeuft nach dem Rendern und ist fuer den Inhalt

@@ -2,7 +2,8 @@
 #
 # Testet die Baumeister-Seite /baumeister/ und ihren Teil im internen
 # Bereich gegen PHPs eingebauten Server: Import, Aufruf über den QR-Code,
-# Interessensmeldung mit und ohne Code, Zuordnen, Status, Notiz, Export.
+# Begrüssung und Antwort (Mitrechnen), Meldung mit und ohne Code,
+# Zuordnen, Status, Notiz, Export.
 #
 #   ./scripts/test-baumeister.sh
 #
@@ -44,6 +45,10 @@ done
 
 c() { curl -s --noproxy '*' -A "$UA" -b "$JAR" -c "$JAR" "$@"; }
 n() { curl -s --noproxy '*' -A "$UA" "$@"; }
+# Ein Telefon, das den QR-Code scannt: eigenes Cookie-Glas.
+QJ="$TMP/qr"
+q() { curl -s --noproxy '*' -A "$UA" -b "$QJ" -c "$QJ" "$@"; }
+API="$BASE/api/baumeister.php"
 status_of() { c -o /dev/null -w '%{http_code}' "$@"; }
 csrf() { c "$BASE/intern/" | grep -o 'name="csrf" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//'; }
 db() { php -r "\$d=new PDO('sqlite:$DATA/anmeldungen.sqlite');echo \$d->query(\"$1\")->fetchColumn();" 2>/dev/null || echo ''; }
@@ -85,8 +90,9 @@ check "Import ohne Kopfzeile code/firma: 422" \
 
 # --- Aufruf über den QR-Code -------------------------------------------
 
-check "QR-Code: Firma genannt" "$(n "$BASE/baumeister/?c=KC4ATM" | grep -c 'Schreiben an <strong>Muster Bau AG</strong> vom 17. Dezember 2026')" "1"
-check "Code mit Leerzeichen und klein" "$(n "$BASE/baumeister/?c=kc4%20atm" | grep -c 'Muster Bau AG</strong>')" "1"
+check "QR-Code: weiter auf die Website" "$(q -o /dev/null -w '%{http_code} %{redirect_url}' "$BASE/baumeister/?c=KC4ATM")" "303 $BASE/?willkommen=1"
+check "Cookie trägt den Code" "$(awk '$6=="bh_baumeister"{print $7}' "$QJ")" "KC4ATM"
+check "Code mit Leerzeichen und klein" "$(n -o /dev/null -w '%{http_code}' "$BASE/baumeister/?c=kc4%20atm")" "303"
 check "zwei Aufrufe gezählt" "$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")" "2"
 check "keine Mail beim Scan" "$(cat "$DATA/mail.log" 2>/dev/null | grep -c 'QR-Code geöffnet' || true)" "0"
 check "erster Scan im Verlauf" "$(db "SELECT COUNT(*) FROM bi_protokoll WHERE aktion='QR-Code erstmals geöffnet'")" "1"
@@ -94,8 +100,30 @@ curl -s --noproxy '*' -A 'WhatsApp/2.23' -o /dev/null "$BASE/baumeister/?c=KC4AT
 curl -s --noproxy '*' -o /dev/null "$BASE/baumeister/?c=KC4ATM"
 check "Vorschau-Abrufer zählen nicht" "$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")" "2"
 check "unbekannter Code: Seite ohne Firma" "$(n "$BASE/baumeister/?c=QQQQQQ" | grep -c '<strong>' || true)" "0"
-check "Code versteckt im Formular" "$(n "$BASE/baumeister/?c=KC4ATM" | grep -c 'type="hidden" name="code" value="KC4ATM"')" "1"
+check "Formular nennt die Firma aus dem Cookie" "$(q "$BASE/baumeister/" | grep -c 'Schreiben an <strong>Muster Bau AG</strong> vom 17. Dezember 2026')" "1"
+check "Code versteckt im Formular" "$(q "$BASE/baumeister/" | grep -c 'type="hidden" name="code" value="KC4ATM"')" "1"
+check "Formular zählt nicht als Aufruf" "$(db "SELECT aufrufe FROM bi_bm_firmen WHERE code='KC4ATM'")" "2"
 check "Eingaben werden maskiert" "$(n "$BASE/baumeister/?c=%3Cscript%3E" | grep -c '<script>' || true)" "0"
+
+# --- Begrüssung auf birkenhain.ch: Mitrechnen? ---------------------------
+
+J='Content-Type: application/json'
+check "Begrüssung ohne Cookie: 404" "$(n -o /dev/null -w '%{http_code}' "$API")" "404"
+check "Begrüssung nennt die Firma" "$(q "$API")" '{"ok":true,"firma":"Muster Bau AG","antwort":""}'
+check "Antwort von fremder Seite: 403" \
+  "$(q -o /dev/null -w '%{http_code}' -H 'Origin: https://fremd.example' -H "$J" -d '{"antwort":"ja"}' "$API")" "403"
+check "ungültige Antwort: 422" \
+  "$(q -o /dev/null -w '%{http_code}' -H "Origin: $BASE" -H "$J" -d '{"antwort":"vielleicht"}' "$API")" "422"
+check "Antwort Ja" "$(q -H "Origin: $BASE" -H "$J" -d '{"antwort":"ja"}' "$API")" '{"ok":true,"antwort":"ja"}'
+check "Ja steht, Status Interesse" "$(db "SELECT mitrechnen || '/' || status FROM bi_bm_firmen WHERE code='KC4ATM'")" "ja/interesse"
+check "geändert auf Nein (Formular)" "$(q -o /dev/null -w '%{http_code}' -H "Origin: $BASE" -d antwort=nein "$API")" "200"
+check "Nein steht, Status Abgesagt" "$(db "SELECT mitrechnen || '/' || status FROM bi_bm_firmen WHERE code='KC4ATM'")" "nein/abgesagt"
+q -o /dev/null -H "Origin: $BASE" -H "$J" -d '{"antwort":"ja"}' "$API"
+check "wieder Ja: Interesse" "$(db "SELECT mitrechnen || '/' || status FROM bi_bm_firmen WHERE code='KC4ATM'")" "ja/interesse"
+q -o /dev/null -H "Origin: $BASE" -H "$J" -d '{"antwort":"ja"}' "$API"
+check "jede Änderung im Verlauf, Wiederholung nicht" "$(db "SELECT COUNT(*) FROM bi_protokoll WHERE aktion LIKE 'Mitrechnen:%'")" "3"
+check "Begrüssung kennt die Antwort" "$(q "$API" | grep -c '"antwort":"ja"')" "1"
+check "Antwort ohne Cookie: 404" "$(n -o /dev/null -w '%{http_code}' -H "Origin: $BASE" -d antwort=ja "$API")" "404"
 
 # --- Interessensmeldung -------------------------------------------------
 
@@ -125,6 +153,9 @@ check "Honigtopf: still verworfen" \
 
 check "Liste: geöffnet" "$(c "$BASE/intern/?seite=baumeister&merkmal=geoeffnet" | grep -c 'tr data-href')" "1"
 check "Liste: nicht geöffnet" "$(c "$BASE/intern/?seite=baumeister&merkmal=nicht_geoeffnet" | grep -c 'Beispiel Hochbau AG</a>')" "1"
+check "Liste: Mitrechnen Ja" "$(c "$BASE/intern/?seite=baumeister&merkmal=mitrechnen_ja" | grep -c 'tr data-href')" "1"
+check "Liste zeigt die Antwort" "$(c "$BASE/intern/?seite=baumeister" | grep -c 'mitrechnen mitrechnen--ja')" "1"
+check "Detail zeigt die Antwort" "$(c "$BASE/intern/?baumeister=$(db "SELECT id FROM bi_bm_firmen WHERE code='KC4ATM'")" | grep -c 'mitrechnen mitrechnen--ja')" "1"
 check "Liste zeigt die Ansprechperson" "$(c "$BASE/intern/?seite=baumeister" | grep -c 'Petra Muster')" "1"
 check "Meldung ohne Code steht unten" "$(c "$BASE/intern/?seite=baumeister" | grep -c 'mailto:hans@beispiel.example')" "1"
 
@@ -140,6 +171,7 @@ check "Notiz" "$(status_of -d csrf="$T" -d aktion=baumeister_notiz -d baumeister
 check "Verlauf zeigt Notiz und Status" "$(c "$BASE/intern/?baumeister=$HX" | grep -cE 'Telefoniert|Interesse gemeldet → Offerte erhalten')" "2"
 check "Status ohne Token: 400" "$(status_of -d aktion=baumeister_status -d baumeister="$HX" -d status=abgesagt "$BASE/intern/")" "400"
 check "CSV" "$(c "$BASE/intern/?seite=baumeister-csv" | grep -c 'petra@muster.example')" "1"
+check "CSV mit Antwort" "$(c "$BASE/intern/?seite=baumeister-csv" | grep 'KC4ATM' | grep -c ';Ja;')" "1"
 check "unbekannte Firma: 404" "$(status_of "$BASE/intern/?baumeister=999")" "404"
 check "ohne Sitzung nichts" "$(n "$BASE/intern/?seite=baumeister" | grep -c 'Petra' || true)" "0"
 

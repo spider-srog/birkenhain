@@ -4,12 +4,19 @@
  * /baumeister/ — Ziel des QR-Codes im Schreiben an die Baumeister.
  *
  * GET mit `?c=<Code>` aus dem QR-Code zählt den Aufruf bei der
- * angeschriebenen Firma und füllt das Formular mit ihrem Namen vor.
- * Eingetippt wird der Code nie. Mails gibt es keine: Scans und Meldungen
- * stehen im internen Bereich unter «Baumeister». POST nimmt die Interessensmeldung
- * an und leitet mit 303 auf dieselbe Seite zurück (Post/Redirect/Get).
+ * angeschriebenen Firma, legt den Code ins Cookie `bh_baumeister` und
+ * leitet auf die Startseite von birkenhain.ch weiter. Dort begrüsst ein
+ * Fenster die Firma und fragt, ob sie mitrechnen will (Skript in
+ * `src/components/BaumeisterGruss.astro`, Antwort über
+ * `api/baumeister.php`).
  *
- * Kein Cookie, keine IP in der Datenbank, kein Skript. Logik in
+ * Ohne Code zeigt die Seite das Formular für die Ansprechperson; das
+ * Cookie füllt den Namen der Firma vor. Eingetippt wird der Code nie.
+ * Mails gibt es keine: Scans, Antworten und Meldungen stehen im internen
+ * Bereich unter «Baumeister». POST nimmt die Meldung an und leitet mit
+ * 303 auf die Dankesseite (Post/Redirect/Get).
+ *
+ * Keine IP in der Datenbank, kein Skript auf dieser Seite. Logik in
  * `api/lib/baumeister.php`.
  */
 
@@ -193,7 +200,10 @@ try {
 
         $ergebnis = bb_validieren($_POST);
         $value = $ergebnis['value'];
-        $firma = $value['code'] !== '' ? bb_firma_nach_code($value['code']) : null;
+        $firma = $value['code'] !== '' ? bb_firma_nach_code($value['code']) : bb_firma_aus_cookie();
+        if ($value['code'] === '' && $firma !== null) {
+            $value['code'] = $firma['code'];
+        }
         if (!$ergebnis['ok']) {
             http_response_code(422);
             bp_seite($firma, $value['code'], $value, $ergebnis['fields'], 'fehler');
@@ -217,8 +227,22 @@ try {
     $firma = $code !== '' ? bb_firma_nach_code($code) : null;
     $gesendet = ($_GET['gesendet'] ?? '') === '1';
 
-    if ($firma !== null && !$gesendet && $methode === 'GET' && !bp_ist_abrufer()) {
-        bb_aufruf($firma);
+    // Aus dem QR-Code: zählen, Code mitgeben, weiter auf die Website.
+    // Vorschau-Abrufer von Messengern zählen nicht, werden aber genauso
+    // weitergeleitet — ihre Vorschau zeigt dann birkenhain.ch.
+    if ($firma !== null && !$gesendet) {
+        if ($methode === 'GET' && !bp_ist_abrufer()) {
+            bb_aufruf($firma);
+            bb_cookie_setzen($firma['code']);
+        }
+        header('Location: /?willkommen=1', true, 303);
+        exit;
+    }
+
+    // Ohne Code im Link: die Firma aus dem Cookie, falls sie über den
+    // QR-Code kam. Ein unbekannter Code zeigt die Seite ohne Firma.
+    if ($firma === null && $code === '') {
+        $firma = bb_firma_aus_cookie();
     }
 
     bp_seite($firma, '', $firma !== null ? ['firma' => $firma['firma']] : [], [], $gesendet ? 'gesendet' : '');

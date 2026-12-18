@@ -69,7 +69,8 @@ jobs:
         run: npm run test:intern
 
       # /baumeister/ und sein Teil in /intern/: Import, Aufruf über den
-      # QR-Code, Meldung mit und ohne Code, Zuordnen, Status, Export.
+      # QR-Code, Begrüssung und Antwort, Meldung mit und ohne Code,
+      # Zuordnen, Status, Export.
       - name: Baumeister
         run: npm run test:baumeister
 
@@ -109,6 +110,7 @@ jobs:
           test -f dist/baumeister/index.php
           test -f dist/baumeister/.htaccess
           test -f dist/api/lib/baumeister.php
+          test -f dist/api/baumeister.php
           # Die @font-face-Regel liegt in public/ und muss mitkommen.
           test -f dist/fonts/readex-pro.css
           # Die Schriftdatei selbst entscheidet, ob das Artefakt direkt

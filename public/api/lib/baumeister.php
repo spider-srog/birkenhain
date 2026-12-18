@@ -5,10 +5,14 @@
  * wurde, wer den QR-Code im Schreiben geöffnet und wer Interesse gemeldet hat.
  *
  * Jede angeschriebene Firma hat einen eigenen Code. Der QR-Code im Brief
- * führt auf `/baumeister/?c=<Code>`; die Seite zählt den Aufruf und nimmt
- * die Interessensmeldung entgegen. Der Code steht nur im QR-Code; niemand
- * muss ihn eintippen. Wer die Adresse von Hand eingibt, meldet sich ohne
- * Zuordnung und wird im Bereich einer Firma zugewiesen.
+ * führt auf `/baumeister/?c=<Code>`; die Seite zählt den Aufruf, legt den
+ * Code in ein Cookie und leitet auf birkenhain.ch weiter. Dort begrüsst
+ * ein Fenster die Firma mit Namen und fragt, ob sie mitrechnen will
+ * (`/api/baumeister.php`). Die Antwort steht im internen Bereich.
+ * `/baumeister/` selbst nimmt die Ansprechperson entgegen. Der Code steht
+ * nur im QR-Code; niemand muss ihn eintippen. Wer die Adresse von Hand
+ * eingibt, meldet sich ohne Zuordnung und wird im Bereich einer Firma
+ * zugewiesen.
  *
  * Die Liste der Firmen kommt nie ins Repository. Sie gelangt nur über den
  * Import im internen Bereich auf den Server — wie die Umzugsplanung.
@@ -41,6 +45,20 @@ const BB_KATEGORIE = [
     'S' => 'S · Spezialist',
     'T' => 'T · Tiefbau, Aushub',
 ];
+
+/** Antwort im Begrüssungsfenster auf birkenhain.ch: «Haben Sie Interesse mitzurechnen?» */
+const BB_MITRECHNEN = [
+    'ja' => 'Ja',
+    'nein' => 'Nein',
+];
+
+/**
+ * Trägt den Code vom QR-Code auf die Seiten von birkenhain.ch. Nicht
+ * HttpOnly: das Skript der statischen Seiten fragt die API nur, wenn es
+ * das Cookie sieht — alle anderen Besucher lösen keine Anfrage aus.
+ */
+const BB_COOKIE = 'bh_baumeister';
+const BB_COOKIE_TAGE = 120;
 
 /** Ohne 0/O, 1/I und die übrigen Verwechsler — der Code wird auch abgetippt. */
 const BB_CODE_ZEICHEN = 'ACDEFGHJKLMNPQRTUVWXY34679';
@@ -103,6 +121,21 @@ function bb_db(): PDO
     )");
     $db->exec('CREATE INDEX IF NOT EXISTS bi_bm_meldungen_firma ON bi_bm_meldungen (firma_id)');
 
+    // Spalten, die nach dem ersten Import dazukamen. Zwei Anfragen können
+    // gleichzeitig hier ankommen; die zweite scheitert dann am Duplikat.
+    $spalten = array_column($db->query('PRAGMA table_info(bi_bm_firmen)')->fetchAll(), 'name');
+    foreach (['mitrechnen' => "TEXT NOT NULL DEFAULT ''", 'mitrechnen_am' => 'INTEGER NOT NULL DEFAULT 0'] as $spalte => $typ) {
+        if (!in_array($spalte, $spalten, true)) {
+            try {
+                $db->exec("ALTER TABLE bi_bm_firmen ADD COLUMN $spalte $typ");
+            } catch (PDOException $fehler) {
+                if (!str_contains($fehler->getMessage(), 'duplicate column')) {
+                    throw $fehler;
+                }
+            }
+        }
+    }
+
     $bereit = true;
     return $db;
 }
@@ -122,8 +155,11 @@ function bb_code_normalisieren(string $eingabe): string
 
 function bb_normalisieren(array $z): array
 {
-    foreach (['id', 'aufrufe', 'erster_aufruf', 'letzter_aufruf', 'importiert_at', 'geaendert_at'] as $k) {
-        $z[$k] = (int) $z[$k];
+    foreach (['id', 'aufrufe', 'erster_aufruf', 'letzter_aufruf', 'importiert_at', 'geaendert_at', 'mitrechnen_am'] as $k) {
+        $z[$k] = (int) ($z[$k] ?? 0);
+    }
+    if (!isset(BB_MITRECHNEN[$z['mitrechnen'] ?? ''])) {
+        $z['mitrechnen'] = '';
     }
     if (!isset(BB_STATUS[$z['status']])) {
         $z['status'] = 'angeschrieben';
@@ -170,9 +206,73 @@ function bb_link(string $code): string
 
 // --- Öffentliche Seite ------------------------------------------------------
 
+function bb_https(): bool
+{
+    return (($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off')
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+}
+
+/** Legt den Code der Firma ab, damit birkenhain.ch sie begrüssen kann. */
+function bb_cookie_setzen(string $code): void
+{
+    setcookie(BB_COOKIE, $code, [
+        'expires' => time() + BB_COOKIE_TAGE * 86400,
+        'path' => '/',
+        'secure' => bb_https(),
+        'httponly' => false,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function bb_firma_aus_cookie(): ?array
+{
+    $roh = is_string($_COOKIE[BB_COOKIE] ?? null) ? $_COOKIE[BB_COOKIE] : '';
+    return $roh !== '' ? bb_firma_nach_code($roh) : null;
+}
+
 /**
- * Zählt einen Aufruf über den QR-Code. Keine IP, kein Cookie — nur Anzahl
- * und Zeitpunkt. Gibt true zurück, wenn es der erste Aufruf dieser Firma war.
+ * Antwort aus dem Begrüssungsfenster. Die letzte gilt; jede Änderung
+ * steht im Verlauf. Der Status folgt, solange ihn niemand weiter gesetzt
+ * hat: Ja macht aus «angeschrieben» oder «abgesagt» ein «Interesse
+ * gemeldet», Nein aus «angeschrieben» oder «Interesse gemeldet» ein
+ * «Abgesagt». «Unterlagen versendet» und «Offerte erhalten» bleiben.
+ *
+ * Gibt false zurück, wenn die Antwort ungültig ist oder schon so stand.
+ */
+function bb_mitrechnen(array $firma, string $antwort): bool
+{
+    if (!isset(BB_MITRECHNEN[$antwort]) || $firma['mitrechnen'] === $antwort) {
+        return false;
+    }
+    $neu = match (true) {
+        $antwort === 'ja' && in_array($firma['status'], ['angeschrieben', 'abgesagt'], true) => 'interesse',
+        $antwort === 'nein' && in_array($firma['status'], ['angeschrieben', 'interesse'], true) => 'abgesagt',
+        default => null,
+    };
+
+    $db = bb_db();
+    $jetzt = time();
+    $db->beginTransaction();
+    try {
+        $db->prepare('UPDATE bi_bm_firmen SET mitrechnen = ?, mitrechnen_am = ? WHERE id = ?')
+            ->execute([$antwort, $jetzt, $firma['id']]);
+        if ($neu !== null) {
+            $db->prepare("UPDATE bi_bm_firmen SET status = ?, geaendert_at = ?, geaendert_von = 'Website' WHERE id = ?")
+                ->execute([$neu, $jetzt, $firma['id']]);
+        }
+        bb_protokoll('Website', 'Mitrechnen: ' . BB_MITRECHNEN[$antwort], bb_schluessel($firma['id']),
+            $neu !== null ? 'Status ' . BB_STATUS[$firma['status']] . ' → ' . BB_STATUS[$neu] : '');
+        $db->commit();
+    } catch (Throwable $fehler) {
+        $db->rollBack();
+        throw $fehler;
+    }
+    return true;
+}
+
+/**
+ * Zählt einen Aufruf über den QR-Code. Keine IP — nur Anzahl und
+ * Zeitpunkt. Gibt true zurück, wenn es der erste Aufruf dieser Firma war.
  */
 function bb_aufruf(array $firma): bool
 {
@@ -309,7 +409,7 @@ function bb_filter(array $q): array
         'q' => mb_substr($s('q'), 0, 100),
         'status' => isset(BB_STATUS[$status]) || $status === 'aktiv' ? $status : '',
         'kategorie' => isset(BB_KATEGORIE[$kategorie]) ? $kategorie : '',
-        'merkmal' => in_array($merkmal, ['geoeffnet', 'nicht_geoeffnet', 'gemeldet'], true) ? $merkmal : '',
+        'merkmal' => in_array($merkmal, ['geoeffnet', 'nicht_geoeffnet', 'gemeldet', 'mitrechnen_ja', 'mitrechnen_nein', 'ohne_antwort'], true) ? $merkmal : '',
     ];
 }
 
@@ -339,6 +439,15 @@ function bb_filtern(array $alle, array $f, array $meldungen): array
         if ($f['merkmal'] === 'gemeldet' && !isset($meldungen[$x['id']])) {
             return false;
         }
+        if ($f['merkmal'] === 'mitrechnen_ja' && $x['mitrechnen'] !== 'ja') {
+            return false;
+        }
+        if ($f['merkmal'] === 'mitrechnen_nein' && $x['mitrechnen'] !== 'nein') {
+            return false;
+        }
+        if ($f['merkmal'] === 'ohne_antwort' && ($x['mitrechnen'] !== '' || $x['aufrufe'] === 0)) {
+            return false;
+        }
         if ($f['q'] !== '') {
             $heu = mb_strtolower(implode(' ', [$x['firma'], $x['zusatz'], $x['ort'], $x['code'], $x['telefon']]));
             foreach ($meldungen[$x['id']] ?? [] as $m) {
@@ -354,8 +463,10 @@ function bb_filtern(array $alle, array $f, array $meldungen): array
 
 function bb_kennzahlen(array $alle, array $meldungen): array
 {
-    $kz = ['firmen' => count($alle), 'geoeffnet' => 0, 'gemeldet' => 0, 'offerte' => 0, 'abgesagt' => 0, 'ohne' => count($meldungen[0] ?? [])];
+    $kz = ['firmen' => count($alle), 'geoeffnet' => 0, 'gemeldet' => 0, 'offerte' => 0, 'abgesagt' => 0, 'ohne' => count($meldungen[0] ?? []), 'ja' => 0, 'nein' => 0];
     foreach ($alle as $x) {
+        $kz['ja'] += $x['mitrechnen'] === 'ja' ? 1 : 0;
+        $kz['nein'] += $x['mitrechnen'] === 'nein' ? 1 : 0;
         $kz['geoeffnet'] += $x['aufrufe'] > 0 ? 1 : 0;
         $kz['gemeldet'] += isset($meldungen[$x['id']]) ? 1 : 0;
         $kz['offerte'] += $x['status'] === 'offerte' ? 1 : 0;
@@ -535,7 +646,7 @@ function bb_datum_ch(string $iso): string
 
 const BB_CSV_SPALTEN = [
     'Code', 'Firma', 'Zusatz', 'Strasse', 'PLZ', 'Ort', 'Kategorie', 'Telefon', 'Web', 'Brief am', 'Status',
-    'QR geöffnet', 'Erster Aufruf', 'Letzter Aufruf', 'Ansprechperson', 'Funktion', 'E-Mail', 'Telefon Meldung', 'Gemeldet am', 'Bemerkung',
+    'QR geöffnet', 'Erster Aufruf', 'Letzter Aufruf', 'Mitrechnen', 'Antwort am', 'Ansprechperson', 'Funktion', 'E-Mail', 'Telefon Meldung', 'Gemeldet am', 'Bemerkung',
 ];
 
 function bb_csv(array $firmen, array $meldungen): string
@@ -549,6 +660,7 @@ function bb_csv(array $firmen, array $meldungen): string
             $x['code'], $x['firma'], $x['zusatz'], $x['strasse'], $x['plz'], $x['ort'], $x['kategorie'], $x['telefon'], $x['web'],
             bb_datum_ch($x['brief_am']), BB_STATUS[$x['status']], (string) $x['aufrufe'],
             $x['erster_aufruf'] > 0 ? bi_zeitpunkt($x['erster_aufruf']) : '', $x['letzter_aufruf'] > 0 ? bi_zeitpunkt($x['letzter_aufruf']) : '',
+            BB_MITRECHNEN[$x['mitrechnen']] ?? '', $x['mitrechnen_am'] > 0 ? bi_zeitpunkt($x['mitrechnen_am']) : '',
             $m['ansprechperson'] ?? '', $m['funktion'] ?? '', $m['email'] ?? '', $m['telefon'] ?? '',
             $m !== null ? bi_zeitpunkt($m['created_at']) : '', str_replace(["\r\n", "\r", "\n"], ' ', $m['bemerkung'] ?? ''),
         ]), ';', '"', '\\');
